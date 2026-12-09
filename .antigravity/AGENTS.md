@@ -82,7 +82,9 @@ Mọi thay đổi tính năng phải trải qua quy trình trong `.agents/skills
 
 **Remote Repository**: `https://github.com/ngocminhkien/DATN.git`
 
-Trước khi thực hiện `git add`, `git commit` và `git push` sau khi hoàn thành bất kỳ tính năng hay hạng mục nào, AI **bắt buộc** phải kiểm tra danh sách staged files và đảm bảo tuân thủ nghiêm ngặt ranh giới:
+**Quy tắc tự động (Standing Workflow)**: Từ nay trở đi, sau khi hoàn thành bất kỳ tính năng, sprint hay hạng mục công việc nào và đã vượt qua `node scripts/vibe-guard.mjs --all` cùng bộ kiểm thử tương ứng, AI **bắt buộc tự động** kiểm tra `git status`, `git add` các tệp hợp lệ, `git commit` theo chuẩn Conventional Commits và `git push origin main` lên GitHub.
+
+Trước khi thực hiện `git add`, `git commit` và `git push`, AI **bắt buộc** phải kiểm tra danh sách staged files và đảm bảo tuân thủ nghiêm ngặt ranh giới:
 
 ### 6.1. Những thứ ĐƯỢC PHÉP đẩy lên GitHub:
 - Mã nguồn nghiệp vụ sạch: `src/`, `scripts/`
