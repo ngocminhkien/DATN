@@ -93,16 +93,30 @@ flowchart TB
 │   ├── raw/                          # Lưu train.csv từ Kaggle (bị ignore bởi Git)
 │   └── processed/                    # Lưu Parquet đầu ra (bị ignore bởi Git)
 ├── scripts/
-│   ├── pipeline_runner.py            # CLI chạy toàn bộ Data Pipeline Sprint 1
+│   ├── pipeline_runner.py            # CLI chạy Data Pipeline (Sprint 1)
+│   ├── forecasting_runner.py         # CLI chạy ABC-XYZ & 3-Tier ML Benchmark (Sprint 2)
 │   └── vibe-guard.mjs                # Công cụ rào chắn cứng kiểm tra tự động
 ├── src/
 │   └── features/
-│       └── data-preparation/         # Slice cô lập của Sprint 1
-│           ├── download_and_clean.py # Tải/sinh dữ liệu thô & làm sạch
-│           ├── enrich_and_localize.py# Modulo-7 time-shift, 50 SKU VN & ERP synthesis
-│           └── index.py              # Public Contract xuất Parquet & in thống kê
+│       ├── data-preparation/         # Slice 1 (Sprint 1): Tải, làm sạch, time-shift & 50 SKU VN
+│       │   ├── download_and_clean.py
+│       │   ├── enrich_and_localize.py
+│       │   └── index.py
+│       ├── catalog-classification/   # Slice 2 (Sprint 2): Phân loại Ma trận ABC-XYZ
+│       │   ├── model/abc_xyz_classifier.py
+│       │   ├── api/classification_exporter.py
+│       │   └── index.py
+│       └── demand-forecasting/       # Slice 3 (Sprint 2): Feature Store & 3-Tier Benchmark
+│           ├── model/vietnam_calendar.py
+│           ├── model/feature_engineering.py
+│           ├── model/metrics.py
+│           ├── model/tier_models.py
+│           ├── model/walk_forward_benchmark.py
+│           ├── api/forecasting_exporter.py
+│           └── index.py
 └── tests/
-    └── test_data_pipeline.py         # 27 test cases Pytest (4 tầng kiểm thử)
+    ├── test_data_pipeline.py         # 27 test cases Pytest (Sprint 1)
+    └── test_forecasting_pipeline.py  # 10 test cases Pytest (Sprint 2: Leakage, ABC-XYZ, Quantiles)
 ```
 
 ---
@@ -123,29 +137,39 @@ Bộ dữ liệu sử dụng là **Store Item Demand Forecasting Challenge**:
   ```
 *(Nếu chưa có tài khoản/API key Kaggle, hệ thống sẽ tự động kích hoạt bộ sinh dữ liệu tổng hợp chuẩn xác 913.000 dòng tại `data/raw/train.csv` ở Bước 3).*
 
-### Bước 3: Chạy Data Pipeline (Sprint 1)
+### Bước 3: Chạy Data Pipeline & AI Forecasting Benchmark (Sprint 1 & 2)
 ```powershell
 python scripts/pipeline_runner.py
+python scripts/forecasting_runner.py
 ```
-Kết quả đầu ra:
-- Tạo tệp `data/processed/daily_sales_enriched.parquet` ($913.000$ dòng $\times$ $24$ cột, nén Snappy).
-- In ra console 5 dòng đầu tiên (`df.head(5)`) và bảng thống kê mô tả (`df.describe()`).
+Kết quả đầu ra trong `data/processed/`:
+- `daily_sales_enriched.parquet` ($913.000$ dòng $\times$ $24$ cột, nén Snappy).
+- `abc_xyz_classification.parquet` ($500$ chuỗi SKU-Store kèm Service Level & Z-score).
+- `walk_forward_validation_results.parquet` ($28.000$ dòng kiểm định 4 Folds), `sku_model_leaderboard.parquet`, `forecast_results_detail.parquet` ($7.000$ dòng dự báo 14 ngày tới với dải tin cậy $P_{10}, P_{50}, P_{90}$) và `benchmark_summary.json`.
 
 ### Bước 4: Chạy Kiểm thử Tự động & Rào chắn Kiến trúc
 ```powershell
-python -m pytest tests/test_data_pipeline.py -v
+python -m pytest tests/ -v
 node scripts/vibe-guard.mjs --all
 ```
 
 ---
 
-## 5. Tiến độ Triển khai (Implementation Status)
+## 5. Tiến độ Triển khai & Kết quả Thực nghiệm (Implementation Status)
 
 | Giai đoạn | Hạng mục | Trạng thái | Kết quả Kiểm chứng |
 | :--- | :--- | :---: | :--- |
 | **Phase 0** | Thiết kế Kiến trúc, Toán học, Sitemap & Sheetmap (Workflows 1–5) | ✅ Hoàn tất | `ARCHITECTURE.md`, `SITEMAP.md`, `SHEETMAP.md` |
 | **Sprint 1** | Data Preparation, Time-Shifting, 50 SKU VN & ERP Synthesis | ✅ Hoàn tất | `27/27 pytest PASS`, `vibe-guard PASS 100%`, `913.000 rows Parquet` |
-| **Sprint 2** | ABC-XYZ Classification, 28 Features & 3-Tier ML Benchmark | ⏳ Kế tiếp | — |
-| **Sprint 3** | Stochastic Replenishment ($SS, ROP, ROQ$) & FastAPI Async Backend | ⏳ Dự kiến | — |
+| **Sprint 2** | ABC-XYZ Classification, Zero-Leakage Features & 3-Tier ML Benchmark | ✅ Hoàn tất | `10/10 pytest PASS` (**37/37 total**), Tier 3 LightGBM đạt **WMAPE 10.25% / Bias +0.45%** (thắng 472/500 chuỗi) |
+| **Sprint 3** | Stochastic Replenishment ($SS, ROP, ROQ$) & FastAPI Async Backend | ⏳ Kế tiếp | — |
 | **Sprint 4** | Next.js Web Dashboard (6 Màn hình & HITL Consensus Studio) | ⏳ Dự kiến | — |
 | **Sprint 5** | E2E Verification Loop 10/10 & Đóng gói Bảo vệ Đồ án | ⏳ Dự kiến | — |
+
+### Kết quả Đối sánh 3 Tầng Mô hình Thực nghiệm (4-Fold Walk-Forward trên 500 chuỗi = 28.000 điểm kiểm định)
+
+| Tầng Mô hình | WMAPE (%) | Portfolio WMAPE (%) | MAE | RMSE | Forecast Bias (%) | Số chuỗi thắng (Champion) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Tier 1: Seasonal Moving Average (`SMA-4W`)** | 13.87% | 13.91% | 8.247 | 11.202 | +10.06% | 0 / 500 |
+| **Tier 2: Holt-Winters Damped Trend (`ETS`)** | 11.87% | 12.04% | 7.059 | 9.762 | +3.30% | 28 / 500 |
+| **Tier 3: Global LightGBM (`P50` & Quantile `P10-P90`)** | **10.25%** | **10.33%** | **6.098** | **8.439** | **+0.45%** | **472 / 500** |
