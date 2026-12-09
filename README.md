@@ -1,0 +1,151 @@
+# Hệ thống Dự báo Nhu cầu Hàng hóa & Tối ưu hóa Kế hoạch Đặt hàng lại
+**Demand Forecasting & Inventory Replenishment System (Đồ án Tốt nghiệp CNTT)**
+
+Hệ thống kết hợp **Khoa học Dữ liệu & Học máy Chuỗi thời gian (50% AI/ML)** với **Phần mềm Quản trị Chuỗi cung ứng Doanh nghiệp (50% Web App)** nhằm tự động hóa quy trình từ dự báo nhu cầu bán lẻ đa cửa hàng đến tính toán điểm đặt hàng lại động ($ROP$), tồn kho an toàn ($SS$) và phê duyệt phiếu đề xuất nhập hàng ($PR$) theo chuẩn ERP.
+
+---
+
+## 1. Tổng quan Kiến trúc Hệ thống (System Overview)
+
+Hệ thống được thiết kế theo mô hình **Feature-Isolated Architecture (Vertical Slice)** với ranh giới tách biệt giữa tầng điều phối giao diện, API nghiệp vụ và AI Forecasting Worker chạy bất đồng bộ:
+
+```mermaid
+flowchart TB
+    subgraph Client["Frontend Web Application (Next.js / React + Tailwind CSS)"]
+        UI1["/ Executive Overview<br/>KPI & Cảnh báo Tồn kho"]
+        UI2["/catalog Ma trận ABC-XYZ<br/>& Danh mục SKU Việt hóa"]
+        UI3["/forecasting Studio Dự báo<br/>Fan Chart P10-P90 & HITL FVA"]
+        UI4["/replenishment Tối ưu Tồn kho<br/>SS, ROP, ROQ & What-If"]
+        UI5["/requisitions Phê duyệt Đơn<br/>Purchase Requisitions"]
+    end
+
+    subgraph Backend["Core Backend & Async AI Pipeline (Python FastAPI + Worker)"]
+        API["RESTful API Layer<br/>(202 Accepted / Adaptive Polling)"]
+        W1["Workflow 1: Data Preparation<br/>Time-Shift mod 7, ERP Synthesis & Uncensoring"]
+        W2["Workflow 2: AI/ML Engine<br/>ABC-XYZ, 28 Features, 3-Tier Benchmark"]
+        W3["Workflow 3: Replenishment Engine<br/>SS, ROP, ROQ (MOQ / Case Pack) & FVA"]
+    end
+
+    subgraph Storage["Data & Persistence Layer"]
+        Parquet[("Data Lakehouse Local<br/>data/processed/*.parquet")]
+        DB[("PostgreSQL / Relational Schema<br/>10 Core Tables")]
+    end
+
+    Client <-->|JSON API Contracts| API
+    API --> W1 --> W2 --> W3
+    W1 & W2 & W3 <--> Parquet
+    API & W3 <--> DB
+```
+
+### Tổ hợp Công nghệ (Tech Stack)
+- **Data Engineering & AI/ML**: Python 3.12, Pandas, NumPy, PyArrow (Snappy Parquet), SciPy, Scikit-learn, Statsmodels (Holt-Winters ETS), LightGBM (Point $P_{50}$ & Quantile Regression $P_{10}, P_{90}$).
+- **Backend API & Async Worker**: FastAPI, Pydantic, Uvicorn, Database-backed Non-Blocking Job Execution.
+- **Frontend Web Dashboard** *(Roadmap Sprint 4)*: Next.js (App Router), React, TypeScript, Tailwind CSS.
+- **Database**: PostgreSQL (10 bảng chuẩn hóa 3NF kết hợp `JSONB` và Partial/Composite Indexing).
+- **Guardrails & Quality Gate**: Hệ thống kiểm soát 2 tầng (`AGENTS.md`, `GEMINI.md`, `scripts/vibe-guard.mjs`, `pytest`).
+
+---
+
+## 2. Năm Quy trình Cốt lõi của Hệ thống
+
+### Quy trình 1: Chuẩn bị, Làm giàu & Việt hóa Dữ liệu (`Sprint 1 — Đã hoàn thành`)
+- **Nguồn dữ liệu**: Bộ dữ liệu chuẩn quốc tế *Kaggle Store Item Demand Forecasting Challenge* ($913.000$ dòng: $10$ cửa hàng $\times$ $50$ mặt hàng $\times$ $1.826$ ngày), tích hợp cơ chế **Fallback Synthetic Data Generator** tự động sinh dữ liệu theo quy luật mùa vụ tuần/năm và nhiễu heteroskedastic khi chưa tải file Kaggle.
+- **Dịch chuyển Thời gian Bảo toàn Thứ (Modulo-7 Time-Shifting)**:
+  $$t_{\text{new}} = t_{\text{orig}} + \Delta t, \quad \Delta t = 4018 \text{ ngày} \equiv 0 \pmod 7$$
+  Đưa dữ liệu gốc (`2013-01-01` $\to$ `2017-12-31`) về giai đoạn **`2024-01-02` $\to$ `2028-12-31`** mà vẫn giữ nguyên 100% chu kỳ mua sắm Thứ Hai – Chủ Nhật.
+- **Bản địa hóa Siêu thị Việt Nam (50 SKUs $\times$ 3 Ngành hàng)**:
+  - **Thực phẩm khô (`CAT-DRY`, 20 SKUs)**: Mì Hảo Hảo, Gạo ST25 Ông Cua, Nước mắm Nam Ngư, Dầu ăn Neptune...
+  - **Đồ uống (`CAT-BEV`, 15 SKUs)**: Sữa tươi Vinamilk, TH true MILK, Bia Tiger, Nước khoáng La Vie, Coca-Cola...
+  - **Hóa mỹ phẩm (`CAT-HPC`, 15 SKUs)**: Nước giặt OMO Matic, Nước rửa chén Sunlight, Dầu gội Clear, Kem đánh răng P/S...
+- **Sinh Thuộc tính ERP Thực tế**:
+  - `Selling_Price` & `Unit_Cost`: Giá bán lẻ VNĐ thực tế ($6.000\text{đ} - 198.000\text{đ}$) và giá vốn tính theo biên lợi nhuận gộp ngành hàng ($18\% - 28\%$), đảm bảo bất biến `Selling_Price > Unit_Cost > 0`.
+  - `Supplier_Lead_Time_Days`: Lấy mẫu theo phân phối chuẩn quanh thời gian giao hàng đặc thù của từng Nhà cung cấp (`SUP-VNM`, `SUP-MSN`, `SUP-SUNTORY`, `SUP-UNILEVER`, `SUP-WILMAR`) và cắt cận dưới $\ge 1.0$ ngày.
+  - `Current_Stock`: Sinh dựa trên nhu cầu trung bình từng `(store, item)` và số ngày tồn kho mục tiêu (`Days of Supply`), đảm bảo không âm.
+
+### Quy trình 2: Phân loại Ma trận ABC-XYZ & Pipeline Học máy 3 Tầng *(Sprint 2)*
+- **Ma trận 9 ô ABC-XYZ**: Kết hợp đóng góp doanh thu Pareto (`A` $\le 80\%$, `B` $80\%-95\%$, `C` $> 95\%$) với hệ số biến thiên nhu cầu $CV = \sigma / \mu$ (`X` $\le 0.5$, `Y` $0.5-1.0$, `Z` $> 1.0$) để gán mức phục vụ mục tiêu ($\alpha \in [90\%, 99\%]$).
+- **Feature Engineering chống rò rỉ dữ liệu (Zero Data Leakage)**: Biến trễ (`lag_7`, `lag_14`, `lag_28`, `lag_364`), thống kê cửa sổ trượt dịch lùi qua mốc cắt $t_0$, mã hóa chu kỳ lượng giác ($\sin/\cos$) và biến ngoại sinh Lễ Tết Việt Nam + Khuyến mãi.
+- **Walk-Forward Validation & 3-Tier Benchmark**: Đối sánh **Tier 1 (Seasonal Moving Average)** $\to$ **Tier 2 (Holt-Winters ETS)** $\to$ **Tier 3 (Global LightGBM Point $P_{50}$ & Quantile $P_{10}, P_{90}$)** theo bộ chỉ số **WMAPE**, **MAE**, **RMSE** và **Forecast Bias**.
+
+### Quy trình 3: Chuyển hóa sang Quyết định Nhập hàng & HITL *(Sprint 3)*
+- **Tồn kho an toàn ($SS$) & Điểm đặt hàng lại ($ROP$)**:
+  $$\sigma_{DDLT} = \sqrt{\mu_L \cdot \sigma_e^2 + \left(\bar{\hat{y}}_L\right)^2 \cdot \sigma_L^2}, \qquad SS = \left\lceil Z_{\alpha} \times \sigma_{DDLT} \right\rceil, \qquad ROP = \left\lceil D_{\text{lead}} + SS \right\rceil$$
+- **Số lượng đề xuất đặt hàng ($ROQ$)**: Tính toán mức bù đắp lên Order-Up-To ($S$) tuân thủ **MOQ** và bội số **Case Pack Size ($M$)**.
+- **Human-in-the-Loop (HITL) & FVA**: Cho phép Demand Planner điều chỉnh dự báo kèm mã lý do bắt buộc và đo lường giá trị gia tăng của con người qua $\text{FVA} = \text{WMAPE}_{\text{AI}} - \text{WMAPE}_{\text{Consensus}}$.
+
+### Quy trình 4 & 5: Kiến trúc Bất đồng bộ, Database Schema & Lộ trình *(Sprint 3–5)*
+- Thiết kế chi tiết 10 bảng CSDL, luồng giao tiếp bất đồng bộ `POST /api/forecast/run` (`202 Accepted`), Sitemap 6 màn hình và kịch bản bảo vệ đồ án 3 bước.
+
+---
+
+## 3. Cấu trúc Thư mục Dự án (Project Structure)
+
+```text
+├── .agents/                          # Rào chắn cứng, Guardrails, Hooks & Bộ kỹ năng
+├── .gitignore                        # Chặn đẩy file dữ liệu lớn, cache & log lên Git
+├── AGENTS.md                         # Hiến pháp kiến trúc, Zero-Comment & Quy tắc Git
+├── ARCHITECTURE.md                   # Kim chỉ nam kiến trúc, toán học & 5 Sprints
+├── SITEMAP.md                        # Bản đồ 6 màn hình giao diện, route & phím tắt
+├── SHEETMAP.md                       # Từ điển dữ liệu chi tiết 10 bảng / sheets
+├── FEATURE_MAP.md & feature-map.json # Hợp đồng định vị tính năng & DOM selectors
+├── requirements.txt                  # Danh sách thư viện Python chuẩn
+├── data/
+│   ├── raw/                          # Lưu train.csv từ Kaggle (bị ignore bởi Git)
+│   └── processed/                    # Lưu Parquet đầu ra (bị ignore bởi Git)
+├── scripts/
+│   ├── pipeline_runner.py            # CLI chạy toàn bộ Data Pipeline Sprint 1
+│   └── vibe-guard.mjs                # Công cụ rào chắn cứng kiểm tra tự động
+├── src/
+│   └── features/
+│       └── data-preparation/         # Slice cô lập của Sprint 1
+│           ├── download_and_clean.py # Tải/sinh dữ liệu thô & làm sạch
+│           ├── enrich_and_localize.py# Modulo-7 time-shift, 50 SKU VN & ERP synthesis
+│           └── index.py              # Public Contract xuất Parquet & in thống kê
+└── tests/
+    └── test_data_pipeline.py         # 27 test cases Pytest (4 tầng kiểm thử)
+```
+
+---
+
+## 4. Hướng dẫn Cài đặt & Chạy Thực tế (Quick Start)
+
+### Bước 1: Cài đặt thư viện phụ thuộc
+```powershell
+python -m pip install -r requirements.txt
+```
+
+### Bước 2: Tải dữ liệu Kaggle (Tùy chọn)
+Bộ dữ liệu sử dụng là **Store Item Demand Forecasting Challenge**:
+- Link Kaggle: https://www.kaggle.com/competitions/demand-forecasting-kernels-only/data
+- Lệnh tải bằng Kaggle CLI:
+  ```powershell
+  kaggle competitions download -c demand-forecasting-kernels-only -p data/raw --unzip
+  ```
+*(Nếu chưa có tài khoản/API key Kaggle, hệ thống sẽ tự động kích hoạt bộ sinh dữ liệu tổng hợp chuẩn xác 913.000 dòng tại `data/raw/train.csv` ở Bước 3).*
+
+### Bước 3: Chạy Data Pipeline (Sprint 1)
+```powershell
+python scripts/pipeline_runner.py
+```
+Kết quả đầu ra:
+- Tạo tệp `data/processed/daily_sales_enriched.parquet` ($913.000$ dòng $\times$ $24$ cột, nén Snappy).
+- In ra console 5 dòng đầu tiên (`df.head(5)`) và bảng thống kê mô tả (`df.describe()`).
+
+### Bước 4: Chạy Kiểm thử Tự động & Rào chắn Kiến trúc
+```powershell
+python -m pytest tests/test_data_pipeline.py -v
+node scripts/vibe-guard.mjs --all
+```
+
+---
+
+## 5. Tiến độ Triển khai (Implementation Status)
+
+| Giai đoạn | Hạng mục | Trạng thái | Kết quả Kiểm chứng |
+| :--- | :--- | :---: | :--- |
+| **Phase 0** | Thiết kế Kiến trúc, Toán học, Sitemap & Sheetmap (Workflows 1–5) | ✅ Hoàn tất | `ARCHITECTURE.md`, `SITEMAP.md`, `SHEETMAP.md` |
+| **Sprint 1** | Data Preparation, Time-Shifting, 50 SKU VN & ERP Synthesis | ✅ Hoàn tất | `27/27 pytest PASS`, `vibe-guard PASS 100%`, `913.000 rows Parquet` |
+| **Sprint 2** | ABC-XYZ Classification, 28 Features & 3-Tier ML Benchmark | ⏳ Kế tiếp | — |
+| **Sprint 3** | Stochastic Replenishment ($SS, ROP, ROQ$) & FastAPI Async Backend | ⏳ Dự kiến | — |
+| **Sprint 4** | Next.js Web Dashboard (6 Màn hình & HITL Consensus Studio) | ⏳ Dự kiến | — |
+| **Sprint 5** | E2E Verification Loop 10/10 & Đóng gói Bảo vệ Đồ án | ⏳ Dự kiến | — |

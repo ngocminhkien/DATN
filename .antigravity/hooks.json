@@ -1,0 +1,12 @@
+{
+  "vibe-hard-guardrail": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ../scripts/vibe-guard.mjs --hook-stop",
+        "timeout": 15
+      }
+    ]
+  }
+}

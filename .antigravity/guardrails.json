@@ -1,0 +1,82 @@
+{
+  "version": "1.0.0",
+  "zeroCommentPolicy": {
+    "enabled": true,
+    "extensions": [
+      ".ts",
+      ".tsx",
+      ".js",
+      ".jsx",
+      ".mjs",
+      ".cjs",
+      ".py",
+      ".go",
+      ".rs",
+      ".dart",
+      ".css",
+      ".html"
+    ],
+    "ignoreDirectories": [
+      ".git",
+      ".next",
+      "node_modules",
+      "dist",
+      "build",
+      ".agents",
+      "coverage"
+    ],
+    "allowFirstLineShebang": true
+  },
+  "featureIsolation": {
+    "enabled": true,
+    "featureRoot": "src/features",
+    "forbidCrossFeatureInternalImports": true,
+    "allowedPublicEntrypoints": [
+      "index.ts",
+      "index.tsx",
+      "index.js"
+    ]
+  },
+  "blindContextNaming": {
+    "enabled": true,
+    "scanRoots": [
+      "src",
+      "tests"
+    ],
+    "forbiddenTokens": [
+      "temp",
+      "tmp",
+      "hack",
+      "bugfix",
+      "v2",
+      "v3",
+      "backup",
+      "ai_test",
+      "vibe_test",
+      "dummy",
+      "old_",
+      "new_"
+    ]
+  },
+  "featureMapContract": {
+    "enabled": false,
+    "mapFile": "feature-map.json",
+    "markdownFile": "FEATURE_MAP.md",
+    "requireEntryFileExists": true,
+    "requireShortcuts": true,
+    "requireDomContract": true
+  },
+  "verificationLoop": {
+    "scoreFile": ".agents/vibe-score.json",
+    "targetScore": 10
+  },
+  "goldenRuleCustomChecks": [
+    {
+      "id": "no-todo-fixme-markers",
+      "description": "Quy tắc mẫu: Chặn tuyệt đối từ khóa TODO/FIXME/HACK để tránh code bỏ dở",
+      "fileExtensions": [".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".rs", ".dart"],
+      "forbiddenPattern": "\\b(TODO|FIXME|HACK|XXX)\\b",
+      "errorMessage": "Phát hiện đánh dấu TODO/FIXME/HACK chưa hoàn thiện trong mã nguồn."
+    }
+  ]
+}

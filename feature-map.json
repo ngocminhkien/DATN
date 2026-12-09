@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "project": "shopping-demand-forecast",
+  "architecture": "feature-isolated",
+  "featureRootDir": "src/features",
+  "screens": [
+    {
+      "id": "executive-overview",
+      "screenName": "Executive Supply Chain Dashboard",
+      "route": "/",
+      "featureDir": "src/features/executive-overview",
+      "entryFile": "src/app/page.tsx",
+      "shortcuts": [
+        {
+          "keyCombo": "Alt+1",
+          "action": "navigate-overview",
+          "description": "Chuyển nhanh về màn hình Tổng quan KPI chuỗi cung ứng"
+        },
+        {
+          "keyCombo": "Ctrl+R",
+          "action": "refresh-metrics",
+          "description": "Làm mới dữ liệu KPI và cảnh báo tồn kho"
+        }
+      ],
+      "domContract": {
+        "rootSelector": "[data-testid='screen-executive-overview']",
+        "elements": [
+          {
+            "role": "kpi-summary-grid",
+            "selector": "[data-testid='overview-kpi-grid']",
+            "description": "Lưới hiển thị các thẻ KPI tổng hợp"
+          },
+          {
+            "role": "critical-stock-alerts",
+            "selector": "[data-testid='overview-critical-alerts']",
+            "description": "Danh sách mặt hàng báo động đỏ cần đặt hàng gấp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "catalog-classification",
+      "screenName": "Danh mục SKU & Ma trận ABC-XYZ",
+      "route": "/catalog",
+      "featureDir": "src/features/catalog-classification",
+      "entryFile": "src/app/catalog/page.tsx",
+      "shortcuts": [
+        {
+          "keyCombo": "Alt+2",
+          "action": "navigate-catalog",
+          "description": "Mở màn hình Danh mục SKU và Ma trận ABC-XYZ"
+        },
+        {
+          "keyCombo": "Ctrl+F",
+          "action": "focus-sku-search",
+          "description": "Đặt con trỏ vào ô tìm kiếm mã SKU hoặc tên sản phẩm"
+        }
+      ],
+      "domContract": {
+        "rootSelector": "[data-testid='screen-catalog-classification']",
+        "elements": [
+          {
+            "role": "abc-xyz-heatmap",
+            "selector": "[data-testid='abc-xyz-matrix-grid']",
+            "description": "Ma trận nhiệt 9 ô phân loại ABC-XYZ"
+          },
+          {
+            "role": "sku-catalog-table",
+            "selector": "[data-testid='sku-catalog-table']",
+            "description": "Bảng danh sách SKU kèm thông số ERP và phân nhóm"
+          }
+        ]
+      }
+    },
+    {
+      "id": "demand-forecasting",
+      "screenName": "AI Forecasting & HITL Consensus Studio",
+      "route": "/forecasting",
+      "featureDir": "src/features/demand-forecasting",
+      "entryFile": "src/app/forecasting/page.tsx",
+      "shortcuts": [
+        {
+          "keyCombo": "Alt+3",
+          "action": "navigate-forecasting",
+          "description": "Mở Studio Dự báo nhu cầu AI"
+        },
+        {
+          "keyCombo": "Ctrl+Enter",
+          "action": "trigger-forecast-run",
+          "description": "Kích hoạt tiến trình chạy dự báo ngầm"
+        },
+        {
+          "keyCombo": "Alt+E",
+          "action": "open-hitl-override",
+          "description": "Mở hộp thoại điều chỉnh số dự báo Human-in-the-Loop"
+        }
+      ],
+      "domContract": {
+        "rootSelector": "[data-testid='screen-demand-forecasting']",
+        "elements": [
+          {
+            "role": "forecast-fan-chart",
+            "selector": "[data-testid='forecast-timeseries-chart']",
+            "description": "Biểu đồ chuỗi thời gian hiển thị Actual, P50 và dải tin cậy P10-P90"
+          },
+          {
+            "role": "model-benchmark-card",
+            "selector": "[data-testid='model-benchmark-comparison']",
+            "description": "Bảng đối sánh chỉ số WMAPE, MAE, RMSE, Bias của 3 tầng mô hình"
+          },
+          {
+            "role": "hitl-override-panel",
+            "selector": "[data-testid='hitl-consensus-editor']",
+            "description": "Khu vực chỉnh sửa dự báo của Planner và tính chỉ số FVA"
+          }
+        ]
+      }
+    },
+    {
+      "id": "inventory-replenishment",
+      "screenName": "Tối ưu Tồn kho (SS, ROP) & Đề xuất Đặt hàng (ROQ)",
+      "route": "/replenishment",
+      "featureDir": "src/features/inventory-replenishment",
+      "entryFile": "src/app/replenishment/page.tsx",
+      "shortcuts": [
+        {
+          "keyCombo": "Alt+4",
+          "action": "navigate-replenishment",
+          "description": "Mở màn hình Kế hoạch Tồn kho và Đặt hàng lại"
+        },
+        {
+          "keyCombo": "Alt+G",
+          "action": "generate-requisition-batch",
+          "description": "Tự động gom các SKU chạm ngưỡng ROP thành Phiếu đề xuất đặt hàng"
+        }
+      ],
+      "domContract": {
+        "rootSelector": "[data-testid='screen-inventory-replenishment']",
+        "elements": [
+          {
+            "role": "replenishment-policy-table",
+            "selector": "[data-testid='replenishment-rop-table']",
+            "description": "Bảng tính toán SS, ROP, IP, Order-Up-To S và ROQ"
+          },
+          {
+            "role": "service-level-simulator",
+            "selector": "[data-testid='service-level-control']",
+            "description": "Thanh điều chỉnh thử nghiệm mức độ phục vụ mục tiêu (90% - 99%)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "purchase-requisition",
+      "screenName": "Phê duyệt Đơn Đặt Hàng (Purchase Requisitions)",
+      "route": "/requisitions",
+      "featureDir": "src/features/purchase-requisition",
+      "entryFile": "src/app/requisitions/page.tsx",
+      "shortcuts": [
+        {
+          "keyCombo": "Alt+5",
+          "action": "navigate-requisitions",
+          "description": "Mở màn hình Quản lý & Phê duyệt Đơn đặt hàng"
+        },
+        {
+          "keyCombo": "Alt+A",
+          "action": "approve-selected-requisition",
+          "description": "Phê duyệt phiếu đề xuất nhập hàng đang chọn"
+        }
+      ],
+      "domContract": {
+        "rootSelector": "[data-testid='screen-purchase-requisition']",
+        "elements": [
+          {
+            "role": "requisition-list",
+            "selector": "[data-testid='purchase-requisition-table']",
+            "description": "Danh sách các phiếu đề xuất đặt hàng theo Nhà cung cấp"
+          },
+          {
+            "role": "requisition-approval-actions",
+            "selector": "[data-testid='requisition-action-bar']",
+            "description": "Cụm nút Phê duyệt, Từ chối và Xuất báo cáo CSV/PDF"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pipeline-operations",
+      "screenName": "Quản lý Data Pipeline & Huấn luyện AI",
+      "route": "/operations",
+      "featureDir": "src/features/pipeline-operations",
+      "entryFile": "src/app/operations/page.tsx",
+      "shortcuts": [
+        {
+          "keyCombo": "Alt+6",
+          "action": "navigate-operations",
+          "description": "Mở màn hình Quản lý Data Pipeline và Background Jobs"
+        }
+      ],
+      "domContract": {
+        "rootSelector": "[data-testid='screen-pipeline-operations']",
+        "elements": [
+          {
+            "role": "job-monitor-panel",
+            "selector": "[data-testid='async-job-monitor']",
+            "description": "Bảng theo dõi trạng thái và tiến độ % của các lần chạy dự báo"
+          }
+        ]
+      }
+    }
+  ]
+}
