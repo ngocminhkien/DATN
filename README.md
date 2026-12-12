@@ -1,7 +1,17 @@
-# Hệ thống Dự báo Nhu cầu Hàng hóa & Tối ưu hóa Kế hoạch Đặt hàng lại
-**Demand Forecasting & Inventory Replenishment System (Đồ án Tốt nghiệp CNTT)**
+# Xây dựng hệ thống dự báo nhu cầu hàng hóa dựa trên dữ liệu bán hàng
+**Đồ án Tốt nghiệp CNTT — Sales-Driven Demand Forecasting & Inventory Replenishment System**
 
-Hệ thống kết hợp **Khoa học Dữ liệu & Học máy Chuỗi thời gian (50% AI/ML)** với **Phần mềm Quản trị Chuỗi cung ứng Doanh nghiệp (50% Web App)** nhằm tự động hóa quy trình từ dự báo nhu cầu bán lẻ đa cửa hàng đến tính toán điểm đặt hàng lại động ($ROP$), tồn kho an toàn ($SS$) và phê duyệt phiếu đề xuất nhập hàng ($PR$) theo chuẩn ERP.
+Hệ thống phân tích dữ liệu lịch sử bán hàng để **dự báo sản lượng tiêu thụ trong tương lai**, **thống kê nhóm mặt hàng bán chạy (ABC-XYZ)** và trả lời chính xác 2 câu hỏi cốt lõi trong vận hành kho: **Khi nào cần nhập hàng ($ROP$)?** và **Nhập bao nhiêu ($ROQ$)?** — giúp doanh nghiệp tránh **đứt hàng do nhập chậm trễ** và tránh **tồn kho quá mức gây ứ đọng vốn** do nhập cảm tính.
+
+---
+
+## 0. Bài toán & Mục tiêu Nghiệp vụ
+
+- **Vấn đề khi chưa có hệ thống**: Nhập hàng dựa trên cảm tính dẫn đến 2 rủi ro song hành: (1) *Nhập chậm trễ* khi cầu tăng đột biến gây **đứt hàng (Stock-out)**, mất doanh thu; (2) *Nhập quá nhiều* gây **tồn kho quá mức (Overstock)**, ứ đọng vốn và hư hỏng hàng hóa.
+- **Mục tiêu hệ thống**:
+  1. **Phân tích lịch sử bán hàng & thống kê mặt hàng bán chạy**: Xác định quy luật mùa vụ, xu hướng và phân loại đóng góp doanh thu/độ ổn định (`ABC-XYZ`).
+  2. **Dự báo nhu cầu tương lai bằng AI**: Chuyển hóa `Data thô` $\to$ `Làm sạch & Làm giàu dữ liệu` $\to$ `Mô hình AI dự báo 3 tầng` $\to$ `Hệ thống đánh giá chuẩn hóa` (WMAPE, MAE, RMSE, Forecast Bias).
+  3. **Hỗ trợ quyết định nhập hàng (Decision Support)**: Tính toán điểm đặt hàng lại (*khi nào nhập*), tồn kho an toàn và số lượng đề xuất (*nhập bao nhiêu*), kết hợp kiểm soát của người dùng (Human-in-the-Loop).
 
 ---
 

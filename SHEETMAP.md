@@ -1,6 +1,6 @@
 # SHEETMAP — BẢN ĐỒ CẤU TRÚC BẢNG DỮ LIỆU, TỆP CSV/PARQUET & ÁNH XẠ SCHEMA
 
-Dự án: **Hệ thống Dự báo Nhu cầu Hàng hóa & Tối ưu hóa Kế hoạch Đặt hàng lại (Demand Forecasting & Inventory Replenishment System)**
+Dự án: **Xây dựng hệ thống dự báo nhu cầu hàng hóa dựa trên dữ liệu bán hàng**
 
 Tài liệu này định nghĩa cấu trúc chi tiết của toàn bộ **10 Bảng dữ liệu (Data Sheets / Tables)** xuyên suốt từ tập dữ liệu thô đầu vào (`data/raw/`) đến các bảng đã làm giàu Việt hóa (`data/processed/`), bảng kết quả Học máy và bảng Kế hoạch Đặt hàng ERP.
 

@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — KIM CHỈ NAM KIẾN TRÚC & TOÁN HỌC TOÀN HỆ THỐNG
 
-Dự án Đồ án Tốt nghiệp CNTT: **Hệ thống Dự báo Nhu cầu Hàng hóa & Tối ưu hóa Kế hoạch Đặt hàng lại (Demand Forecasting & Inventory Replenishment System)**
+Dự án Đồ án Tốt nghiệp CNTT: **Xây dựng hệ thống dự báo nhu cầu hàng hóa dựa trên dữ liệu bán hàng** *(Kèm tối ưu hóa kế hoạch nhập hàng & tồn kho)*
 Tài liệu liên kết: [AGENTS.md](./AGENTS.md) | [GEMINI.md](./GEMINI.md) | [SITEMAP.md](./SITEMAP.md) | [SHEETMAP.md](./SHEETMAP.md) | [FEATURE_MAP.md](./FEATURE_MAP.md)
 
 ---

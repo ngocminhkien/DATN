@@ -1,6 +1,6 @@
 # BẢN ĐỒ TÍNH NĂNG (FEATURE MAP)
 
-Dự án: **Shopping Demand Forecast & Inventory Replenishment System**
+Dự án: **Xây dựng hệ thống dự báo nhu cầu hàng hóa dựa trên dữ liệu bán hàng**
 Kiến trúc: **Feature-Isolated Architecture** (`src/features/`)
 Tham chiếu chi tiết: [SITEMAP.md](./SITEMAP.md) & [SHEETMAP.md](./SHEETMAP.md)
 

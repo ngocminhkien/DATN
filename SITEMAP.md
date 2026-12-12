@@ -1,6 +1,6 @@
 # SITEMAP — BẢN ĐỒ MÀN HÌNH & LUỒNG ĐIỀU HƯỚNG HỆ THỐNG
 
-Dự án: **Hệ thống Dự báo Nhu cầu Hàng hóa & Tối ưu hóa Kế hoạch Đặt hàng lại (Demand Forecasting & Inventory Replenishment System)**
+Dự án: **Xây dựng hệ thống dự báo nhu cầu hàng hóa dựa trên dữ liệu bán hàng**
 
 ---
 
