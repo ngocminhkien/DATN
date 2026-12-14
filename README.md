@@ -105,8 +105,13 @@ flowchart TB
 ├── scripts/
 │   ├── pipeline_runner.py            # CLI chạy Data Pipeline (Sprint 1)
 │   ├── forecasting_runner.py         # CLI chạy ABC-XYZ & 3-Tier ML Benchmark (Sprint 2)
+│   ├── replenishment_runner.py       # CLI chạy Tối ưu tồn kho SS/ROP/ROQ & tạo PR (Sprint 3)
 │   └── vibe-guard.mjs                # Công cụ rào chắn cứng kiểm tra tự động
 ├── src/
+│   ├── app/
+│   │   └── api/main.py               # FastAPI REST APIs (Async Jobs, HITL Override, PR Approval)
+│   ├── shared/
+│   │   └── storage/relational_store.py # SQLite WAL Persistence (ERD Tables)
 │   └── features/
 │       ├── data-preparation/         # Slice 1 (Sprint 1): Tải, làm sạch, time-shift & 50 SKU VN
 │       │   ├── download_and_clean.py
@@ -116,17 +121,31 @@ flowchart TB
 │       │   ├── model/abc_xyz_classifier.py
 │       │   ├── api/classification_exporter.py
 │       │   └── index.py
-│       └── demand-forecasting/       # Slice 3 (Sprint 2): Feature Store & 3-Tier Benchmark
-│           ├── model/vietnam_calendar.py
-│           ├── model/feature_engineering.py
-│           ├── model/metrics.py
-│           ├── model/tier_models.py
-│           ├── model/walk_forward_benchmark.py
-│           ├── api/forecasting_exporter.py
+│       ├── demand-forecasting/       # Slice 3 (Sprint 2 & 3): Feature Store, 3-Tier Benchmark & FVA
+│       │   ├── model/vietnam_calendar.py
+│       │   ├── model/feature_engineering.py
+│       │   ├── model/metrics.py
+│       │   ├── model/tier_models.py
+│       │   ├── model/walk_forward_benchmark.py
+│       │   ├── model/fva_calculator.py
+│       │   ├── api/forecasting_exporter.py
+│       │   └── index.py
+│       ├── inventory-replenishment/  # Slice 4 (Sprint 3): Tính SS, ROP, ROQ & Cold-Start
+│       │   ├── model/sku_supply_policies.py
+│       │   ├── model/stochastic_replenishment.py
+│       │   ├── api/replenishment_exporter.py
+│       │   └── index.py
+│       ├── purchase-requisition/     # Slice 5 (Sprint 3): Gom & Duyệt Phiếu Đề xuất Nhập hàng
+│       │   ├── model/requisition_aggregator.py
+│       │   ├── api/requisition_exporter.py
+│       │   └── index.py
+│       └── pipeline-operations/      # Slice 7 (Sprint 3): Điều phối Async Job ForecastRuns
+│           ├── model/job_executor.py
 │           └── index.py
 └── tests/
     ├── test_data_pipeline.py         # 27 test cases Pytest (Sprint 1)
-    └── test_forecasting_pipeline.py  # 10 test cases Pytest (Sprint 2: Leakage, ABC-XYZ, Quantiles)
+    ├── test_forecasting_pipeline.py  # 10 test cases Pytest (Sprint 2: Leakage, ABC-XYZ, Quantiles)
+    └── test_replenishment_and_api.py # 7 test cases Pytest (Sprint 3: SS/ROP/ROQ, FVA, FastAPI)
 ```
 
 ---
@@ -147,15 +166,18 @@ Bộ dữ liệu sử dụng là **Store Item Demand Forecasting Challenge**:
   ```
 *(Nếu chưa có tài khoản/API key Kaggle, hệ thống sẽ tự động kích hoạt bộ sinh dữ liệu tổng hợp chuẩn xác 913.000 dòng tại `data/raw/train.csv` ở Bước 3).*
 
-### Bước 3: Chạy Data Pipeline & AI Forecasting Benchmark (Sprint 1 & 2)
+### Bước 3: Chạy Data Pipeline, AI Benchmark & Replenishment Engine (Sprint 1–3)
 ```powershell
 python scripts/pipeline_runner.py
 python scripts/forecasting_runner.py
+python scripts/replenishment_runner.py
+uvicorn src.app.api.main:app --reload --port 8000
 ```
 Kết quả đầu ra trong `data/processed/`:
 - `daily_sales_enriched.parquet` ($913.000$ dòng $\times$ $24$ cột, nén Snappy).
 - `abc_xyz_classification.parquet` ($500$ chuỗi SKU-Store kèm Service Level & Z-score).
 - `walk_forward_validation_results.parquet` ($28.000$ dòng kiểm định 4 Folds), `sku_model_leaderboard.parquet`, `forecast_results_detail.parquet` ($7.000$ dòng dự báo 14 ngày tới với dải tin cậy $P_{10}, P_{50}, P_{90}$) và `benchmark_summary.json`.
+- `replenishment_plan_rop.parquet`, `replenishment_summary.json`, `purchase_requisitions.parquet` và CSDL quan hệ `supply_chain.db` (SQLite WAL).
 
 ### Bước 4: Chạy Kiểm thử Tự động & Rào chắn Kiến trúc
 ```powershell
@@ -169,11 +191,11 @@ node scripts/vibe-guard.mjs --all
 
 | Giai đoạn | Hạng mục | Trạng thái | Kết quả Kiểm chứng |
 | :--- | :--- | :---: | :--- |
-| **Phase 0** | Thiết kế Kiến trúc, Toán học, Sitemap & Sheetmap (Workflows 1–5) | ✅ Hoàn tất | `ARCHITECTURE.md`, `SITEMAP.md`, `SHEETMAP.md` |
+| **Phase 0** | Thiết kế Kiến trúc, Toán học, Sitemap & Sheetmap (Workflows 1–5) | ✅ Hoàn tất | `ARCHITECTURE.md`, `SITEMAP.md`, `SHEETMAP.md`, `DE_CUONG_DO_AN.md` |
 | **Sprint 1** | Data Preparation, Time-Shifting, 50 SKU VN & ERP Synthesis | ✅ Hoàn tất | `27/27 pytest PASS`, `vibe-guard PASS 100%`, `913.000 rows Parquet` |
-| **Sprint 2** | ABC-XYZ Classification, Zero-Leakage Features & 3-Tier ML Benchmark | ✅ Hoàn tất | `10/10 pytest PASS` (**37/37 total**), Tier 3 LightGBM đạt **WMAPE 10.25% / Bias +0.45%** (thắng 472/500 chuỗi) |
-| **Sprint 3** | Stochastic Replenishment ($SS, ROP, ROQ$) & FastAPI Async Backend | ⏳ Kế tiếp | — |
-| **Sprint 4** | Next.js Web Dashboard (6 Màn hình & HITL Consensus Studio) | ⏳ Dự kiến | — |
+| **Sprint 2** | ABC-XYZ Classification, Zero-Leakage Features & 3-Tier ML Benchmark | ✅ Hoàn tất | `10/10 pytest PASS`, Tier 3 LightGBM đạt **WMAPE 10.25% / Bias +0.45%** |
+| **Sprint 3** | Stochastic Replenishment ($SS, ROP, ROQ$), HITL ($FVA$) & FastAPI Async Backend | ✅ Hoàn tất | `7/7 pytest PASS` (**44/44 total**), `500` chính sách kho & `4` PRs (`83.03M VNĐ`) |
+| **Sprint 4** | Next.js Web Dashboard (6 Màn hình & HITL Consensus Studio) | ⏳ Kế tiếp | — |
 | **Sprint 5** | E2E Verification Loop 10/10 & Đóng gói Bảo vệ Đồ án | ⏳ Dự kiến | — |
 
 ### Kết quả Đối sánh 3 Tầng Mô hình Thực nghiệm (4-Fold Walk-Forward trên 500 chuỗi = 28.000 điểm kiểm định)

@@ -5,11 +5,13 @@ from .index import (
     MODEL_TIER2,
     MODEL_TIER3,
     NUMERIC_FEATURES,
+    OVERRIDE_REASON_CODES,
     append_future_horizon_rows,
     build_calendar_feature_lookup,
     build_leak_free_features,
     build_sliding_window_folds,
     compute_forecast_bias,
+    compute_fva_metrics,
     compute_mae,
     compute_portfolio_wmape,
     compute_rmse,
@@ -19,6 +21,7 @@ from .index import (
     run_forecasting_pipeline,
     run_walk_forward_and_forecast,
     train_and_predict_tier3_lightgbm,
+    validate_override_payload,
 )
 
 __all__ = [
@@ -28,11 +31,13 @@ __all__ = [
     "MODEL_TIER2",
     "MODEL_TIER3",
     "NUMERIC_FEATURES",
+    "OVERRIDE_REASON_CODES",
     "append_future_horizon_rows",
     "build_calendar_feature_lookup",
     "build_leak_free_features",
     "build_sliding_window_folds",
     "compute_forecast_bias",
+    "compute_fva_metrics",
     "compute_mae",
     "compute_portfolio_wmape",
     "compute_rmse",
@@ -42,4 +47,5 @@ __all__ = [
     "run_forecasting_pipeline",
     "run_walk_forward_and_forecast",
     "train_and_predict_tier3_lightgbm",
+    "validate_override_payload",
 ]
