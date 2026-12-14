@@ -50,7 +50,7 @@ flowchart TB
 ### Tổ hợp Công nghệ (Tech Stack)
 - **Data Engineering & AI/ML**: Python 3.12, Pandas, NumPy, PyArrow (Snappy Parquet), SciPy, Scikit-learn, Statsmodels (Holt-Winters ETS), LightGBM (Point $P_{50}$ & Quantile Regression $P_{10}, P_{90}$).
 - **Backend API & Async Worker**: FastAPI, Pydantic, Uvicorn, Database-backed Non-Blocking Job Execution.
-- **Frontend Web Dashboard** *(Roadmap Sprint 4)*: Next.js (App Router), React, TypeScript, Tailwind CSS.
+- **Frontend Web Dashboard**: Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4 (`npm run dev` / `npm run start` tại cổng `3000`).
 - **Database**: PostgreSQL (10 bảng chuẩn hóa 3NF kết hợp `JSONB` và Partial/Composite Indexing).
 - **Guardrails & Quality Gate**: Hệ thống kiểm soát 2 tầng (`AGENTS.md`, `GEMINI.md`, `scripts/vibe-guard.mjs`, `pytest`).
 
@@ -109,39 +109,26 @@ flowchart TB
 │   └── vibe-guard.mjs                # Công cụ rào chắn cứng kiểm tra tự động
 ├── src/
 │   ├── app/
-│   │   └── api/main.py               # FastAPI REST APIs (Async Jobs, HITL Override, PR Approval)
+│   │   ├── api/main.py               # FastAPI REST APIs (Async Jobs, HITL Override, PR Approval)
+│   │   ├── page.tsx                  # Route / — Executive Overview Dashboard
+│   │   ├── catalog/page.tsx          # Route /catalog — Ma trận ABC-XYZ & Danh mục SKU
+│   │   ├── forecasting/page.tsx      # Route /forecasting — Fan Chart P10-P90 & HITL Editor
+│   │   ├── replenishment/page.tsx    # Route /replenishment — SS, ROP, ROQ & What-If Simulator
+│   │   ├── requisitions/page.tsx     # Route /requisitions — Duyệt & Xuất CSV Đơn nhập hàng
+│   │   └── operations/page.tsx       # Route /operations — Giám sát Pipeline Bất đồng bộ
 │   ├── shared/
+│   │   ├── components/               # AppShell & StatusBadge UI primitives
+│   │   ├── types/supplyChain.ts      # TypeScript contracts đồng bộ Backend FastAPI
+│   │   ├── utils/                    # apiClient & formatters
 │   │   └── storage/relational_store.py # SQLite WAL Persistence (ERD Tables)
 │   └── features/
 │       ├── data-preparation/         # Slice 1 (Sprint 1): Tải, làm sạch, time-shift & 50 SKU VN
-│       │   ├── download_and_clean.py
-│       │   ├── enrich_and_localize.py
-│       │   └── index.py
-│       ├── catalog-classification/   # Slice 2 (Sprint 2): Phân loại Ma trận ABC-XYZ
-│       │   ├── model/abc_xyz_classifier.py
-│       │   ├── api/classification_exporter.py
-│       │   └── index.py
-│       ├── demand-forecasting/       # Slice 3 (Sprint 2 & 3): Feature Store, 3-Tier Benchmark & FVA
-│       │   ├── model/vietnam_calendar.py
-│       │   ├── model/feature_engineering.py
-│       │   ├── model/metrics.py
-│       │   ├── model/tier_models.py
-│       │   ├── model/walk_forward_benchmark.py
-│       │   ├── model/fva_calculator.py
-│       │   ├── api/forecasting_exporter.py
-│       │   └── index.py
-│       ├── inventory-replenishment/  # Slice 4 (Sprint 3): Tính SS, ROP, ROQ & Cold-Start
-│       │   ├── model/sku_supply_policies.py
-│       │   ├── model/stochastic_replenishment.py
-│       │   ├── api/replenishment_exporter.py
-│       │   └── index.py
-│       ├── purchase-requisition/     # Slice 5 (Sprint 3): Gom & Duyệt Phiếu Đề xuất Nhập hàng
-│       │   ├── model/requisition_aggregator.py
-│       │   ├── api/requisition_exporter.py
-│       │   └── index.py
-│       └── pipeline-operations/      # Slice 7 (Sprint 3): Điều phối Async Job ForecastRuns
-│           ├── model/job_executor.py
-│           └── index.py
+│       ├── executive-overview/       # Slice 6 (Sprint 4): UI Tổng quan KPI & Cảnh báo
+│       ├── catalog-classification/   # Slice 2 (Sprint 2 & 4): ABC-XYZ Classifier & UI Heatmap
+│       ├── demand-forecasting/       # Slice 3 (Sprint 2–4): 3-Tier ML Benchmark, FVA & Fan Chart UI
+│       ├── inventory-replenishment/  # Slice 4 (Sprint 3 & 4): Stochastic ROP/SS & What-If UI
+│       ├── purchase-requisition/     # Slice 5 (Sprint 3 & 4): Gom, Duyệt & Export CSV Đơn nhập
+│       └── pipeline-operations/      # Slice 7 (Sprint 3 & 4): Async Job Monitor UI & Executor
 └── tests/
     ├── test_data_pipeline.py         # 27 test cases Pytest (Sprint 1)
     ├── test_forecasting_pipeline.py  # 10 test cases Pytest (Sprint 2: Leakage, ABC-XYZ, Quantiles)
@@ -179,9 +166,18 @@ Kết quả đầu ra trong `data/processed/`:
 - `walk_forward_validation_results.parquet` ($28.000$ dòng kiểm định 4 Folds), `sku_model_leaderboard.parquet`, `forecast_results_detail.parquet` ($7.000$ dòng dự báo 14 ngày tới với dải tin cậy $P_{10}, P_{50}, P_{90}$) và `benchmark_summary.json`.
 - `replenishment_plan_rop.parquet`, `replenishment_summary.json`, `purchase_requisitions.parquet` và CSDL quan hệ `supply_chain.db` (SQLite WAL).
 
-### Bước 4: Chạy Kiểm thử Tự động & Rào chắn Kiến trúc
+### Bước 4: Khởi chạy Web Dashboard (Next.js — Sprint 4)
+```powershell
+npm install
+npm run build
+npm run start -- -p 3000
+```
+Mở trình duyệt tại `http://localhost:3000` (đã cấu hình rewrite `/api/v1/*` tới FastAPI cổng `8000`).
+
+### Bước 5: Chạy Kiểm thử Tự động & Rào chắn Kiến trúc
 ```powershell
 python -m pytest tests/ -v
+npm run typecheck
 node scripts/vibe-guard.mjs --all
 ```
 
@@ -195,8 +191,8 @@ node scripts/vibe-guard.mjs --all
 | **Sprint 1** | Data Preparation, Time-Shifting, 50 SKU VN & ERP Synthesis | ✅ Hoàn tất | `27/27 pytest PASS`, `vibe-guard PASS 100%`, `913.000 rows Parquet` |
 | **Sprint 2** | ABC-XYZ Classification, Zero-Leakage Features & 3-Tier ML Benchmark | ✅ Hoàn tất | `10/10 pytest PASS`, Tier 3 LightGBM đạt **WMAPE 10.25% / Bias +0.45%** |
 | **Sprint 3** | Stochastic Replenishment ($SS, ROP, ROQ$), HITL ($FVA$) & FastAPI Async Backend | ✅ Hoàn tất | `7/7 pytest PASS` (**44/44 total**), `500` chính sách kho & `4` PRs (`83.03M VNĐ`) |
-| **Sprint 4** | Next.js Web Dashboard (6 Màn hình & HITL Consensus Studio) | ⏳ Kế tiếp | — |
-| **Sprint 5** | E2E Verification Loop 10/10 & Đóng gói Bảo vệ Đồ án | ⏳ Dự kiến | — |
+| **Sprint 4** | Next.js 15 Web Dashboard (6 Màn hình, Fan Chart SVG, What-If & HITL Studio) | ✅ Hoàn tất | `tsc & next build PASS`, `vibe-guard PASS 100%`, `10/10 Browser/CDP Verified (0 Errors)` |
+| **Sprint 5** | Đóng gói Demo Bảo vệ Đồ án & Bàn giao | ⏳ Kế tiếp | — |
 
 ### Kết quả Đối sánh 3 Tầng Mô hình Thực nghiệm (4-Fold Walk-Forward trên 500 chuỗi = 28.000 điểm kiểm định)
 

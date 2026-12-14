@@ -78,6 +78,34 @@ def create_app(
     store.seed_from_processed_parquets(processed_dir=processed_dir, force_reseed=False)
     application.state.store = store
 
+    processed_root = Path(processed_dir)
+    sales_cache: Optional[pd.DataFrame] = None
+    leaderboard_cache: Optional[pd.DataFrame] = None
+
+    def get_sales_history_df() -> pd.DataFrame:
+        nonlocal sales_cache
+        if sales_cache is None:
+            sales_path = processed_root / "daily_sales_enriched.parquet"
+            if sales_path.exists():
+                raw = pd.read_parquet(sales_path, columns=["date", "store_id", "sku_id", "sales", "revenue_vnd"])
+                raw["date"] = pd.to_datetime(raw["date"])
+                cutoff = pd.to_datetime("2026-10-31")
+                recent_start = cutoff - pd.Timedelta(days=44)
+                sales_cache = raw[(raw["date"] >= recent_start) & (raw["date"] <= cutoff)].copy()
+            else:
+                sales_cache = pd.DataFrame(columns=["date", "store_id", "sku_id", "sales", "revenue_vnd"])
+        return sales_cache
+
+    def get_leaderboard_df() -> pd.DataFrame:
+        nonlocal leaderboard_cache
+        if leaderboard_cache is None:
+            lb_path = processed_root / "sku_model_leaderboard.parquet"
+            if lb_path.exists():
+                leaderboard_cache = pd.read_parquet(lb_path)
+            else:
+                leaderboard_cache = pd.DataFrame()
+        return leaderboard_cache
+
     @application.get("/api/v1/health")
     def health_check() -> Dict[str, Any]:
         active = store.get_active_run()
@@ -100,6 +128,9 @@ def create_app(
             benchmark = json.loads(benchmark)
         requisitions = store.list_requisitions()
         pending_prs = sum(1 for r in requisitions if r["status"] == "PENDING_APPROVAL")
+        abc_rows = store.list_abc_xyz()
+        top_selling = abc_rows[:8]
+        total_annual_revenue = sum(int(r["total_revenue_vnd"]) for r in abc_rows)
         return {
             "success": True,
             "data": {
@@ -110,9 +141,11 @@ def create_app(
                     "healthyStockCount": int(summary.get("healthy_count") or 0),
                     "overstockCount": int(summary.get("overstock_count") or 0),
                     "totalRecommendedPurchaseValueVnd": int(summary.get("total_order_value") or 0),
+                    "totalAnnualRevenueVnd": int(total_annual_revenue),
                 },
                 "pendingRequisitionsCount": pending_prs,
                 "benchmarkSummary": benchmark,
+                "topSellingSkus": top_selling,
             },
         }
 
@@ -152,6 +185,25 @@ def create_app(
         policy = store.get_inventory_policy_by_key(location_id=locationId, sku_id=skuId)
         if not series:
             raise HTTPException(status_code=404, detail="Forecast series not found for location and SKU.")
+
+        sales_df = get_sales_history_df()
+        hist_slice = sales_df[(sales_df["store_id"] == locationId) & (sales_df["sku_id"] == skuId)].sort_values("date")
+        historical_points = [
+            {
+                "date": row["date"].strftime("%Y-%m-%d"),
+                "actualSales": int(row["sales"]),
+            }
+            for _, row in hist_slice.iterrows()
+        ]
+
+        lb_df = get_leaderboard_df()
+        sku_benchmark = None
+        if not lb_df.empty:
+            lb_match = lb_df[(lb_df["store_id"] == locationId) & (lb_df["sku_id"] == skuId)]
+            if not lb_match.empty:
+                sku_benchmark = lb_match.iloc[0].to_dict()
+
+        override_logs = store.list_forecast_overrides(location_id=locationId, sku_id=skuId, limit=25)
         return {
             "success": True,
             "data": {
@@ -159,7 +211,10 @@ def create_app(
                 "skuId": skuId,
                 "overrideReasonCodes": list(forecast_pkg.OVERRIDE_REASON_CODES),
                 "policySnapshot": policy,
+                "skuBenchmark": sku_benchmark,
+                "historicalSeries": historical_points,
                 "forecastHorizon": series,
+                "overrideLogs": override_logs,
             },
         }
 

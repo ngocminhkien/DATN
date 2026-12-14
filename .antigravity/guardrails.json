@@ -59,7 +59,7 @@
     ]
   },
   "featureMapContract": {
-    "enabled": false,
+    "enabled": true,
     "mapFile": "feature-map.json",
     "markdownFile": "FEATURE_MAP.md",
     "requireEntryFileExists": true,

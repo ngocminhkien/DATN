@@ -627,6 +627,20 @@ class SupplyChainStore:
             row = conn.execute("SELECT * FROM forecast_details WHERE detail_id = ?", (detail_id,)).fetchone()
             return dict(row) if row else None
 
+    def list_forecast_overrides(self, location_id: Optional[str] = None, sku_id: Optional[str] = None, limit: int = 50) -> List[Dict[str, Any]]:
+        clauses = ["1=1"]
+        params: List[Any] = []
+        if location_id:
+            clauses.append("location_id = ?")
+            params.append(location_id)
+        if sku_id:
+            clauses.append("sku_id = ?")
+            params.append(sku_id)
+        sql = f"SELECT * FROM forecast_overrides WHERE {' AND '.join(clauses)} ORDER BY created_at DESC LIMIT ?"
+        params.append(limit)
+        with self.connect() as conn:
+            return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
     def get_inventory_policy_by_key(self, location_id: str, sku_id: str) -> Optional[Dict[str, Any]]:
         with self.connect() as conn:
             row = conn.execute(
