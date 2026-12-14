@@ -1,0 +1,10 @@
+.git
+.next
+node_modules
+__pycache__
+.pytest_cache
+.venv
+venv
+data/raw
+*.log
+.agents/teamwork

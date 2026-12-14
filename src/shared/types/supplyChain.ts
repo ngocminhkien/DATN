@@ -239,3 +239,47 @@ export interface OverviewKpisPayload {
   benchmarkSummary: BenchmarkSummary;
   topSellingSkus: AbcXyzItem[];
 }
+
+export interface PolicyPolicyMetrics {
+  stockoutDaysCount: number;
+  stockoutEventRatePct: number;
+  unitFillRatePct: number;
+  lostSalesUnits: number;
+  averageDaysOfSupply: number;
+  averageDailyInventoryValueVnd: number;
+  moqAndCasePackCompliancePct: number;
+}
+
+export interface ExperimentEvaluationPayload {
+  inventoryPolicyEvaluation: {
+    evaluationWindow: {
+      startDate: string;
+      endDate: string;
+      simulationDays: number;
+      seriesEvaluated: number;
+      totalSkuDays: number;
+    };
+    naiveRuleOfThumb: PolicyPolicyMetrics;
+    stochasticAiRop: PolicyPolicyMetrics;
+    comparativeImpact: {
+      stockoutRateReductionPct: number;
+      lostSalesReductionPct: number;
+      fillRateGainPctPts: number;
+    };
+  };
+  fvaEvaluation: {
+    validationRows: number;
+    aiBaselineWmapePct: number;
+    informedHitlOverride: {
+      wmapeConsensusPct: number;
+      fvaAbsPct: number;
+      eventAdjustedPoints: number;
+      status: string;
+    };
+    uncalibratedBiasOverride: {
+      wmapeConsensusPct: number;
+      fvaAbsPct: number;
+      status: string;
+    };
+  };
+}

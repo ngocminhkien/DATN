@@ -1,6 +1,6 @@
 {
   "loopActive": false,
-  "iteration": 3,
+  "iteration": 4,
   "totalScore": 10,
   "targetScore": 10,
   "breakdown": {
@@ -10,6 +10,6 @@
     "shortcutsAndInteraction": 2,
     "blindContextAudit": 2
   },
-  "lastVerifiedAt": "2026-12-14T12:22:00+07:00",
-  "notes": "Sprint 4 Web Dashboard (6 màn hình Next.js 15 + React 19 + Tailwind CSS v4) đạt 10/10: vibe-guard PASS, tsc/build PASS, 44/44 pytest PASS, xác thực trực tiếp trên http://localhost:3000 qua trình duyệt khớp 100% feature-map.json DOM & shortcuts với 0 Console/Network errors."
+  "lastVerifiedAt": "2026-12-14T18:50:00+07:00",
+  "notes": "Sprint 5 hoàn tất 10/10: bổ sung Counterfactual Inventory Policy Evaluation (giảm 98.99% đứt hàng, Fill Rate 99.95%), FVA scenario (+0.47%), sửa triệt để lỗi double-JSON benchmark_summary, đóng gói Docker (Dockerfile.api/web + docker-compose.yml), DEFENSE_DEMO_SCRIPT.md, 47/47 pytest PASS, vibe-guard PASS, 0 Console/Network errors trên trình duyệt."
 }

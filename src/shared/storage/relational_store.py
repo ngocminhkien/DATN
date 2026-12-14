@@ -407,12 +407,34 @@ class SupplyChainStore:
                     )
             return True
 
+    @staticmethod
+    def _decode_json_field(raw_value: Any) -> Any:
+        value = raw_value
+        for _ in range(3):
+            if not isinstance(value, str):
+                break
+            stripped = value.strip()
+            if not stripped:
+                return {}
+            try:
+                value = json.loads(stripped)
+            except json.JSONDecodeError:
+                return raw_value
+        return value
+
     def get_active_run(self) -> Optional[Dict[str, Any]]:
         with self.connect() as conn:
             row = conn.execute(
                 "SELECT * FROM forecast_runs WHERE is_active_champion = 1 ORDER BY started_at DESC LIMIT 1"
             ).fetchone()
-            return dict(row) if row else None
+            if not row:
+                return None
+            item = dict(row)
+            if item.get("benchmark_summary") is not None:
+                item["benchmark_summary"] = self._decode_json_field(item["benchmark_summary"])
+            if item.get("runtime_parameters") is not None:
+                item["runtime_parameters"] = self._decode_json_field(item["runtime_parameters"])
+            return item
 
     def get_running_job(self) -> Optional[Dict[str, Any]]:
         with self.connect() as conn:
@@ -454,6 +476,11 @@ class SupplyChainStore:
         promote_champion: bool = False,
     ) -> None:
         now_iso = datetime.now(timezone.utc).isoformat()
+        normalized_benchmark = (
+            self._decode_json_field(benchmark_summary)
+            if isinstance(benchmark_summary, str)
+            else benchmark_summary
+        )
         with self.connect() as conn:
             if promote_champion:
                 conn.execute("UPDATE forecast_runs SET is_active_champion = 0 WHERE is_active_champion = 1")
@@ -473,7 +500,7 @@ class SupplyChainStore:
                     status,
                     progress_pct,
                     current_step,
-                    json.dumps(benchmark_summary) if benchmark_summary is not None else None,
+                    json.dumps(normalized_benchmark) if normalized_benchmark is not None else None,
                     error_message,
                     1 if promote_champion else 0,
                     status,
@@ -489,9 +516,9 @@ class SupplyChainStore:
                 return None
             item = dict(row)
             if item.get("benchmark_summary"):
-                item["benchmark_summary"] = json.loads(item["benchmark_summary"])
+                item["benchmark_summary"] = self._decode_json_field(item["benchmark_summary"])
             if item.get("runtime_parameters"):
-                item["runtime_parameters"] = json.loads(item["runtime_parameters"])
+                item["runtime_parameters"] = self._decode_json_field(item["runtime_parameters"])
             return item
 
     def list_forecast_runs(self, limit: int = 20) -> List[Dict[str, Any]]:
@@ -504,7 +531,7 @@ class SupplyChainStore:
             for row in rows:
                 d = dict(row)
                 if d.get("benchmark_summary"):
-                    d["benchmark_summary"] = json.loads(d["benchmark_summary"])
+                    d["benchmark_summary"] = self._decode_json_field(d["benchmark_summary"])
                 items.append(d)
             return items
 

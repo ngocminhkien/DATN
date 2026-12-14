@@ -4,14 +4,20 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { StatusBadge } from "@/shared/components/StatusBadge";
-import { InventoryPolicyItem, OverviewKpisPayload } from "@/shared/types/supplyChain";
+import {
+  ExperimentEvaluationPayload,
+  InventoryPolicyItem,
+  OverviewKpisPayload,
+} from "@/shared/types/supplyChain";
 import { fetchApi, fetchApiEnvelope } from "@/shared/utils/apiClient";
 import { formatCompactVnd, formatNumber } from "@/shared/utils/formatters";
 import { BenchmarkComparisonPanel } from "./BenchmarkComparisonPanel";
+import { InventoryExperimentCard } from "./InventoryExperimentCard";
 import { OverviewKpiCards } from "./OverviewKpiCards";
 
 export function ExecutiveOverviewScreen() {
   const [overview, setOverview] = useState<OverviewKpisPayload | null>(null);
+  const [evaluation, setEvaluation] = useState<ExperimentEvaluationPayload | null>(null);
   const [criticalAlerts, setCriticalAlerts] = useState<InventoryPolicyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -20,13 +26,15 @@ export function ExecutiveOverviewScreen() {
     setLoading(true);
     setError(null);
     try {
-      const [kpiData, alertEnvelope] = await Promise.all([
+      const [kpiData, evalData, alertEnvelope] = await Promise.all([
         fetchApi<OverviewKpisPayload>("/api/v1/overview/kpis"),
+        fetchApi<ExperimentEvaluationPayload>("/api/v1/analytics/experiment-evaluation"),
         fetchApiEnvelope<{ items: InventoryPolicyItem[] }>(
           "/api/v1/inventory/replenishment-suggestions?alertStatus=CRITICAL&limit=8"
         ),
       ]);
       setOverview(kpiData);
+      setEvaluation(evalData);
       setCriticalAlerts(alertEnvelope.data.items);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể tải dữ liệu tổng quan.");
@@ -84,6 +92,8 @@ export function ExecutiveOverviewScreen() {
           />
 
           <BenchmarkComparisonPanel benchmark={overview.benchmarkSummary} />
+
+          {evaluation && <InventoryExperimentCard evaluation={evaluation} />}
 
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
             <div data-testid="overview-critical-alerts" className="rounded-xl bg-white border border-slate-200 shadow-sm overflow-hidden">

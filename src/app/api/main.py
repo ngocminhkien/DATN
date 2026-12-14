@@ -123,7 +123,7 @@ def create_app(
         summary = policies["summary"]
         active = store.get_active_run()
         benchmark = active.get("benchmark_summary") if active else {}
-        if isinstance(benchmark, str):
+        while isinstance(benchmark, str):
             import json
             benchmark = json.loads(benchmark)
         requisitions = store.list_requisitions()
@@ -147,6 +147,20 @@ def create_app(
                 "benchmarkSummary": benchmark,
                 "topSellingSkus": top_selling,
             },
+        }
+
+    @application.get("/api/v1/analytics/experiment-evaluation")
+    def get_experiment_evaluation() -> Dict[str, Any]:
+        import json
+
+        eval_path = processed_root / "experiment_evaluation.json"
+        if eval_path.exists():
+            report = json.loads(eval_path.read_text(encoding="utf-8"))
+        else:
+            report, _ = replenishment_pkg.run_experiment_evaluation(processed_dir=str(processed_root))
+        return {
+            "success": True,
+            "data": report,
         }
 
     @application.get("/api/v1/catalog/abc-xyz")

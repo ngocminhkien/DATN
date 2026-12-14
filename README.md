@@ -166,13 +166,19 @@ Kết quả đầu ra trong `data/processed/`:
 - `walk_forward_validation_results.parquet` ($28.000$ dòng kiểm định 4 Folds), `sku_model_leaderboard.parquet`, `forecast_results_detail.parquet` ($7.000$ dòng dự báo 14 ngày tới với dải tin cậy $P_{10}, P_{50}, P_{90}$) và `benchmark_summary.json`.
 - `replenishment_plan_rop.parquet`, `replenishment_summary.json`, `purchase_requisitions.parquet` và CSDL quan hệ `supply_chain.db` (SQLite WAL).
 
-### Bước 4: Khởi chạy Web Dashboard (Next.js — Sprint 4)
+### Bước 4: Khởi chạy Web Dashboard (Next.js — Sprint 4 & 5)
 ```powershell
+python scripts/evaluation_runner.py
 npm install
 npm run build
 npm run start -- -p 3000
 ```
-Mở trình duyệt tại `http://localhost:3000` (đã cấu hình rewrite `/api/v1/*` tới FastAPI cổng `8000`).
+Hoặc khởi chạy toàn bộ qua **Docker Compose** hoặc script local:
+```powershell
+docker compose up --build -d
+powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
+```
+Mở trình duyệt tại `http://localhost:3000` (đã cấu hình rewrite `/api/v1/*` tới FastAPI cổng `8000`). Kịch bản thuyết trình 3 bước xem tại `DEFENSE_DEMO_SCRIPT.md`.
 
 ### Bước 5: Chạy Kiểm thử Tự động & Rào chắn Kiến trúc
 ```powershell
@@ -190,9 +196,9 @@ node scripts/vibe-guard.mjs --all
 | **Phase 0** | Thiết kế Kiến trúc, Toán học, Sitemap & Sheetmap (Workflows 1–5) | ✅ Hoàn tất | `ARCHITECTURE.md`, `SITEMAP.md`, `SHEETMAP.md`, `DE_CUONG_DO_AN.md` |
 | **Sprint 1** | Data Preparation, Time-Shifting, 50 SKU VN & ERP Synthesis | ✅ Hoàn tất | `27/27 pytest PASS`, `vibe-guard PASS 100%`, `913.000 rows Parquet` |
 | **Sprint 2** | ABC-XYZ Classification, Zero-Leakage Features & 3-Tier ML Benchmark | ✅ Hoàn tất | `10/10 pytest PASS`, Tier 3 LightGBM đạt **WMAPE 10.25% / Bias +0.45%** |
-| **Sprint 3** | Stochastic Replenishment ($SS, ROP, ROQ$), HITL ($FVA$) & FastAPI Async Backend | ✅ Hoàn tất | `7/7 pytest PASS` (**44/44 total**), `500` chính sách kho & `4` PRs (`83.03M VNĐ`) |
+| **Sprint 3** | Stochastic Replenishment ($SS, ROP, ROQ$), HITL ($FVA$) & FastAPI Async Backend | ✅ Hoàn tất | `7/7 pytest PASS`, `500` chính sách kho & `4` PRs (`83.03M VNĐ`) |
 | **Sprint 4** | Next.js 15 Web Dashboard (6 Màn hình, Fan Chart SVG, What-If & HITL Studio) | ✅ Hoàn tất | `tsc & next build PASS`, `vibe-guard PASS 100%`, `10/10 Browser/CDP Verified (0 Errors)` |
-| **Sprint 5** | Đóng gói Demo Bảo vệ Đồ án & Bàn giao | ⏳ Kế tiếp | — |
+| **Sprint 5** | Thực nghiệm Đối sánh Chính sách Tồn kho ($FVA$), Docker & Bảo vệ Đồ án | ✅ Hoàn tất | `3/3 pytest PASS` (**47/47 total**), giảm **98.99% đứt hàng**, `Dockerfile` & `DEFENSE_DEMO_SCRIPT.md` |
 
 ### Kết quả Đối sánh 3 Tầng Mô hình Thực nghiệm (4-Fold Walk-Forward trên 500 chuỗi = 28.000 điểm kiểm định)
 
@@ -201,3 +207,12 @@ node scripts/vibe-guard.mjs --all
 | **Tier 1: Seasonal Moving Average (`SMA-4W`)** | 13.87% | 13.91% | 8.247 | 11.202 | +10.06% | 0 / 500 |
 | **Tier 2: Holt-Winters Damped Trend (`ETS`)** | 11.87% | 12.04% | 7.059 | 9.762 | +3.30% | 28 / 500 |
 | **Tier 3: Global LightGBM (`P50` & Quantile `P10-P90`)** | **10.25%** | **10.33%** | **6.098** | **8.439** | **+0.45%** | **472 / 500** |
+
+### Kết quả Thực nghiệm Chính sách Tồn kho (Backtest 30 ngày ghép cặp trên 15.000 ngày-SKU) & FVA
+
+| Chính sách / Kịch bản | Ngày đứt hàng | Tỷ lệ đứt hàng (%) | Unit Fill Rate (%) | Số ngày tồn kho TB (`DoS`) | Tuân thủ `MOQ/Case Pack` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Đặt hàng cảm tính (`SMA-7D`)** | 2.514 | 16.76% | 87.11% | 2.18 ngày | — |
+| **AI LightGBM + Stochastic `ROP/SS`** | **25** *(giảm 98.99%)* | **0.17%** | **99.95%** *(+12.84%)* | **5.40 ngày** | **100%** |
+
+- **Thực nghiệm FVA (`28.000` quan sát):** AI Baseline = **10.25% WMAPE**; điều chỉnh HITL có cơ sở theo sự kiện = **9.78% WMAPE** (**`FVA = +0.47%`**, `POSITIVE_VALUE_ADDED`); điều chỉnh cảm tính cộng đồng loạt +12% = **14.85% WMAPE** (**`FVA = -4.60%`**, `DESTRUCTIVE_OVERRIDE`).
