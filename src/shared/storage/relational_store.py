@@ -483,6 +483,33 @@ class SupplyChainStore:
         )
         with self.connect() as conn:
             if promote_champion:
+                target_count = conn.execute(
+                    "SELECT COUNT(*) FROM forecast_details WHERE run_id = ?",
+                    (run_id,),
+                ).fetchone()[0]
+                if target_count == 0:
+                    prev_row = conn.execute(
+                        "SELECT run_id FROM forecast_runs WHERE is_active_champion = 1 ORDER BY started_at DESC LIMIT 1"
+                    ).fetchone()
+                    source_run_id = str(prev_row["run_id"]) if prev_row else "seed-run-001"
+                    conn.execute(
+                        """
+                        INSERT INTO forecast_details (
+                            run_id, location_id, sku_id, category_id, category_name,
+                            product_name, supplier_id, target_date, champion_model,
+                            tier1_ma_forecast, tier2_hw_forecast, ai_forecast_p50,
+                            ai_bound_p10, ai_bound_p90, consensus_forecast, is_overridden, updated_at
+                        )
+                        SELECT
+                            ?, location_id, sku_id, category_id, category_name,
+                            product_name, supplier_id, target_date, champion_model,
+                            tier1_ma_forecast, tier2_hw_forecast, ai_forecast_p50,
+                            ai_bound_p10, ai_bound_p90, consensus_forecast, is_overridden, ?
+                        FROM forecast_details
+                        WHERE run_id = ?
+                        """,
+                        (run_id, now_iso, source_run_id),
+                    )
                 conn.execute("UPDATE forecast_runs SET is_active_champion = 0 WHERE is_active_champion = 1")
             conn.execute(
                 """
@@ -636,18 +663,28 @@ class SupplyChainStore:
 
     def get_forecast_series_for_sku(self, location_id: str, sku_id: str) -> List[Dict[str, Any]]:
         active_run = self.get_active_run()
-        if not active_run:
-            return []
         with self.connect() as conn:
-            rows = conn.execute(
+            if active_run:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM forecast_details
+                    WHERE run_id = ? AND location_id = ? AND sku_id = ?
+                    ORDER BY target_date ASC
+                    """,
+                    (active_run["run_id"], location_id, sku_id),
+                ).fetchall()
+                if rows:
+                    return [dict(r) for r in rows]
+            fallback = conn.execute(
                 """
                 SELECT * FROM forecast_details
-                WHERE run_id = ? AND location_id = ? AND sku_id = ?
-                ORDER BY target_date ASC
+                WHERE location_id = ? AND sku_id = ?
+                ORDER BY updated_at DESC, target_date ASC
+                LIMIT 14
                 """,
-                (active_run["run_id"], location_id, sku_id),
+                (location_id, sku_id),
             ).fetchall()
-            return [dict(r) for r in rows]
+            return sorted([dict(r) for r in fallback], key=lambda x: str(x["target_date"]))
 
     def get_forecast_detail_by_id(self, detail_id: int) -> Optional[Dict[str, Any]]:
         with self.connect() as conn:
@@ -689,6 +726,7 @@ class SupplyChainStore:
         planner_note: str,
         planner_username: str,
         updated_policy: Dict[str, Any],
+        is_overridden: int = 1,
     ) -> None:
         now_iso = datetime.now(timezone.utc).isoformat()
         with self.connect() as conn:
@@ -717,10 +755,10 @@ class SupplyChainStore:
             conn.execute(
                 """
                 UPDATE forecast_details
-                SET consensus_forecast = ?, is_overridden = 1, updated_at = ?
+                SET consensus_forecast = ?, is_overridden = ?, updated_at = ?
                 WHERE detail_id = ?
                 """,
-                (overridden_forecast, now_iso, detail_id),
+                (overridden_forecast, is_overridden, now_iso, detail_id),
             )
             conn.execute(
                 """
@@ -859,5 +897,73 @@ class SupplyChainStore:
                 WHERE requisition_id = ?
                 """,
                 (new_status, approved_by, approval_note, now_iso, requisition_id),
+            )
+        return self.get_requisition_with_items(requisition_id)
+
+    def update_requisition_item_qty(
+        self,
+        requisition_id: str,
+        pr_item_id: str,
+        planner_final_qty: int,
+    ) -> Optional[Dict[str, Any]]:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self.connect() as conn:
+            header = conn.execute(
+                "SELECT status FROM purchase_requisitions WHERE requisition_id = ?",
+                (requisition_id,),
+            ).fetchone()
+            if not header:
+                return None
+            if str(header["status"]) != "PENDING_APPROVAL":
+                raise ValueError("Only pending approval requisitions can adjust line quantities.")
+            line = conn.execute(
+                """
+                SELECT case_pack_size, unit_cost_vnd
+                FROM purchase_requisition_items
+                WHERE requisition_id = ? AND pr_item_id = ?
+                """,
+                (requisition_id, pr_item_id),
+            ).fetchone()
+            if not line:
+                raise KeyError("Requisition line item not found.")
+
+            pack = max(1, int(line["case_pack_size"]))
+            sanitized_qty = max(0, int(planner_final_qty))
+            if sanitized_qty > 0 and sanitized_qty % pack != 0:
+                sanitized_qty = ((sanitized_qty + pack - 1) // pack) * pack
+            ordered_cases = sanitized_qty // pack
+            line_total_vnd = sanitized_qty * int(line["unit_cost_vnd"])
+
+            conn.execute(
+                """
+                UPDATE purchase_requisition_items
+                SET planner_final_qty = ?, ordered_cases = ?, line_total_vnd = ?
+                WHERE requisition_id = ? AND pr_item_id = ?
+                """,
+                (sanitized_qty, ordered_cases, line_total_vnd, requisition_id, pr_item_id),
+            )
+            agg = conn.execute(
+                """
+                SELECT COALESCE(SUM(planner_final_qty), 0) AS units,
+                       COALESCE(SUM(ordered_cases), 0) AS cases,
+                       COALESCE(SUM(line_total_vnd), 0) AS total_vnd
+                FROM purchase_requisition_items
+                WHERE requisition_id = ?
+                """,
+                (requisition_id,),
+            ).fetchone()
+            conn.execute(
+                """
+                UPDATE purchase_requisitions
+                SET total_units = ?, total_cases = ?, total_order_value_vnd = ?, updated_at = ?
+                WHERE requisition_id = ?
+                """,
+                (
+                    int(agg["units"]),
+                    int(agg["cases"]),
+                    int(agg["total_vnd"]),
+                    now_iso,
+                    requisition_id,
+                ),
             )
         return self.get_requisition_with_items(requisition_id)

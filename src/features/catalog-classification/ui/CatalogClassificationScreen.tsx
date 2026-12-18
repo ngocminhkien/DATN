@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { AbcXyzItem } from "@/shared/types/supplyChain";
@@ -23,6 +23,26 @@ export function CatalogClassificationScreen() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const categoryBreakdown = useMemo(() => {
+    const grouped: Record<string, { name: string; count: number; revenue: number }> = {};
+    let totalRevenue = 0;
+    items.forEach((item) => {
+      totalRevenue += item.total_revenue_vnd;
+      if (!grouped[item.category_id]) {
+        grouped[item.category_id] = { name: item.category_name, count: 0, revenue: 0 };
+      }
+      grouped[item.category_id].count += 1;
+      grouped[item.category_id].revenue += item.total_revenue_vnd;
+    });
+    return Object.entries(grouped).map(([id, stats]) => ({
+      id,
+      name: stats.name,
+      count: stats.count,
+      revenue: stats.revenue,
+      sharePct: totalRevenue > 0 ? (stats.revenue / totalRevenue) * 100 : 0,
+    }));
+  }, [items]);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -101,6 +121,23 @@ export function CatalogClassificationScreen() {
       {error && (
         <div className="rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">
           {error}
+        </div>
+      )}
+
+      {categoryBreakdown.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {categoryBreakdown.map((cat) => (
+            <div key={cat.id} className="rounded-xl bg-white border border-slate-200 p-4 shadow-sm space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-800">{cat.name}</span>
+                <span className="text-slate-500 font-mono">{cat.id}</span>
+              </div>
+              <div className="flex items-baseline justify-between">
+                <span className="text-lg font-bold text-indigo-700">{formatCompactVnd(cat.revenue)}</span>
+                <span className="text-xs font-semibold text-slate-600">{cat.count} chuỗi ({cat.sharePct.toFixed(1)}%)</span>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 

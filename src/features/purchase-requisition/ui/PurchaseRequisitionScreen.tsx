@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Download, XCircle } from "lucide-react";
+import { Check, Download, Printer, XCircle } from "lucide-react";
 import { StatusBadge } from "@/shared/components/StatusBadge";
 import {
   PurchaseRequisitionDetail,
@@ -9,6 +9,7 @@ import {
 } from "@/shared/types/supplyChain";
 import { fetchApi } from "@/shared/utils/apiClient";
 import { formatCompactVnd, formatNumber } from "@/shared/utils/formatters";
+import { PrintableRequisitionModal } from "./PrintableRequisitionModal";
 
 function downloadRequisitionCsv(detail: PurchaseRequisitionDetail) {
   const headers = [
@@ -52,6 +53,8 @@ export function PurchaseRequisitionScreen() {
   const [approvalNote, setApprovalNote] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
   const [deciding, setDeciding] = useState<boolean>(false);
+  const [showPrintModal, setShowPrintModal] = useState<boolean>(false);
+  const [draftQtyByItem, setDraftQtyByItem] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
   const loadDetail = useCallback(async (requisitionId: string) => {
@@ -60,10 +63,44 @@ export function PurchaseRequisitionScreen() {
         `/api/v1/requisitions/${encodeURIComponent(requisitionId)}`
       );
       setSelectedDetail(detail);
+      const nextDrafts: Record<string, string> = {};
+      detail.items.forEach((line) => {
+        nextDrafts[line.pr_item_id] = String(line.planner_final_qty);
+      });
+      setDraftQtyByItem(nextDrafts);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể tải chi tiết đơn nhập.");
     }
   }, []);
+
+  const handleUpdateLineQty = async (prItemId: string) => {
+    if (!selectedDetail) return;
+    const rawVal = Number(draftQtyByItem[prItemId] ?? "");
+    if (Number.isNaN(rawVal) || rawVal < 0) return;
+    setDeciding(true);
+    setError(null);
+    try {
+      const updated = await fetchApi<PurchaseRequisitionDetail>(
+        `/api/v1/requisitions/${encodeURIComponent(selectedDetail.requisition_id)}/items/${encodeURIComponent(prItemId)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ plannerFinalQty: Math.round(rawVal) }),
+        }
+      );
+      setSelectedDetail(updated);
+      const nextDrafts: Record<string, string> = {};
+      updated.items.forEach((line) => {
+        nextDrafts[line.pr_item_id] = String(line.planner_final_qty);
+      });
+      setDraftQtyByItem(nextDrafts);
+      const refreshed = await fetchApi<PurchaseRequisitionHeader[]>("/api/v1/requisitions");
+      setRequisitions(refreshed);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể cập nhật số lượng dòng hàng.");
+    } finally {
+      setDeciding(false);
+    }
+  };
 
   const loadRequisitions = useCallback(async () => {
     setLoading(true);
@@ -213,6 +250,15 @@ export function PurchaseRequisitionScreen() {
             <Download className="h-4 w-4" />
             <span>Xuất CSV</span>
           </button>
+          <button
+            type="button"
+            disabled={!selectedDetail}
+            onClick={() => setShowPrintModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+          >
+            <Printer className="h-4 w-4" />
+            <span>In / Xuất PDF</span>
+          </button>
         </div>
       </div>
 
@@ -289,7 +335,31 @@ export function PurchaseRequisitionScreen() {
                         {formatNumber(line.current_ip)} / {formatNumber(line.reorder_point)}
                       </td>
                       <td className="px-3 py-2.5 text-right font-semibold text-indigo-700">
-                        {formatNumber(line.planner_final_qty)} sp
+                        {selectedDetail.status === "PENDING_APPROVAL" ? (
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="number"
+                              min={0}
+                              step={line.case_pack_size}
+                              aria-label={`Số lượng đặt ${line.sku_id}`}
+                              value={draftQtyByItem[line.pr_item_id] ?? String(line.planner_final_qty)}
+                              onChange={(e) =>
+                                setDraftQtyByItem((prev) => ({ ...prev, [line.pr_item_id]: e.target.value }))
+                              }
+                              className="w-20 rounded border border-slate-300 px-2 py-1 text-right text-xs text-slate-900"
+                            />
+                            <button
+                              type="button"
+                              disabled={deciding}
+                              onClick={() => void handleUpdateLineQty(line.pr_item_id)}
+                              className="rounded bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                            >
+                              Lưu
+                            </button>
+                          </div>
+                        ) : (
+                          <span>{formatNumber(line.planner_final_qty)} sp</span>
+                        )}
                       </td>
                       <td className="px-3 py-2.5 text-right text-slate-600">
                         {line.ordered_cases}
@@ -307,6 +377,13 @@ export function PurchaseRequisitionScreen() {
           )}
         </div>
       </div>
+
+      {showPrintModal && selectedDetail && (
+        <PrintableRequisitionModal
+          detail={selectedDetail}
+          onClose={() => setShowPrintModal(false)}
+        />
+      )}
     </div>
   );
 }

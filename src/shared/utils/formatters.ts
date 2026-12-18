@@ -18,6 +18,7 @@ export const OVERRIDE_REASON_LABELS: Record<string, string> = {
   SUPPLIER_PROMO_DEAL: "Nhà cung cấp tung gói khuyến mãi giờ chót",
   STOCKOUT_RECOVERY_FIX: "Bù đắp nhu cầu sau giai đoạn đứt hàng",
   EXECUTIVE_SALES_TARGET: "Điều chỉnh theo chỉ tiêu doanh số Ban giám đốc",
+  RESET_TO_AI_BASELINE: "Khôi phục về mức dự báo AI Baseline P50",
 };
 
 export function formatVnd(amount: number): string {

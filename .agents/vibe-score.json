@@ -1,6 +1,6 @@
 {
   "loopActive": false,
-  "iteration": 4,
+  "iteration": 5,
   "totalScore": 10,
   "targetScore": 10,
   "breakdown": {
@@ -10,6 +10,6 @@
     "shortcutsAndInteraction": 2,
     "blindContextAudit": 2
   },
-  "lastVerifiedAt": "2026-12-14T18:50:00+07:00",
-  "notes": "Sprint 5 hoàn tất 10/10: bổ sung Counterfactual Inventory Policy Evaluation (giảm 98.99% đứt hàng, Fill Rate 99.95%), FVA scenario (+0.47%), sửa triệt để lỗi double-JSON benchmark_summary, đóng gói Docker (Dockerfile.api/web + docker-compose.yml), DEFENSE_DEMO_SCRIPT.md, 47/47 pytest PASS, vibe-guard PASS, 0 Console/Network errors trên trình duyệt."
+  "lastVerifiedAt": "2026-12-18T21:25:00+07:00",
+  "notes": "Bo sung tinh nang HITL Reset ve AI P50, sua SL dong don nhap & In/Xuat PDF phieu nhap hang, Category Revenue Breakdown (/catalog), System Health Snapshot (/operations), sua triet de loi clone forecast_details khi promote champion, them GitHub CI (.github/workflows/ci.yml) va dong bo DE_CUONG_DO_AN.md. Dat 47/47 pytest, vibe-guard PASS 100%, 0 Console/Network errors tren 50 requests."
 }

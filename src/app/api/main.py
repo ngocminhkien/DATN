@@ -52,10 +52,18 @@ class ForecastOverrideRequest(BaseModel):
     plannerUsername: str = Field(default="planner_minhkien")
 
 
+class ForecastResetRequest(BaseModel):
+    plannerUsername: str = Field(default="planner_minhkien")
+
+
 class RequisitionDecisionRequest(BaseModel):
     action: str = Field(...)
     approvedBy: str = Field(default="manager_supply_chain")
     approvalNote: str = Field(default="")
+
+
+class RequisitionItemQtyRequest(BaseModel):
+    plannerFinalQty: int = Field(..., ge=0)
 
 
 def create_app(
@@ -285,21 +293,17 @@ def create_app(
             "data": run_record,
         }
 
-    @application.patch("/api/v1/forecasts/details/{detail_id}/override")
-    def override_forecast_detail(detail_id: int, payload: ForecastOverrideRequest) -> Dict[str, Any]:
-        detail = store.get_forecast_detail_by_id(detail_id)
-        if not detail:
-            raise HTTPException(status_code=404, detail="Forecast detail record not found.")
-
-        try:
-            validation = forecast_pkg.validate_override_payload(
-                reason_code=payload.reasonCode,
-                new_forecast_value=payload.overriddenForecast,
-                ai_baseline_value=float(detail["ai_forecast_p50"]),
-            )
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
-
+    def _apply_consensus_and_recompute(
+        detail: Dict[str, Any],
+        target_forecast: float,
+        reason_code: str,
+        planner_note: str,
+        planner_username: str,
+        is_overridden: int,
+        pct_change: float,
+        guardrail_warning: Optional[str],
+    ) -> Dict[str, Any]:
+        detail_id = int(detail["detail_id"])
         location_id = str(detail["location_id"])
         sku_id = str(detail["sku_id"])
         policy = store.get_inventory_policy_by_key(location_id, sku_id)
@@ -308,7 +312,7 @@ def create_app(
 
         series = store.get_forecast_series_for_sku(location_id, sku_id)
         updated_forecast_series = [
-            float(payload.overriddenForecast) if int(row["detail_id"]) == detail_id else float(row["consensus_forecast"])
+            float(target_forecast) if int(row["detail_id"]) == detail_id else float(row["consensus_forecast"])
             for row in series
         ]
 
@@ -335,37 +339,84 @@ def create_app(
             sku_id=sku_id,
             target_date=str(detail["target_date"]),
             previous_forecast=float(detail["consensus_forecast"]),
-            overridden_forecast=float(payload.overriddenForecast),
-            reason_code=payload.reasonCode,
-            planner_note=payload.plannerNote,
-            planner_username=payload.plannerUsername,
+            overridden_forecast=float(target_forecast),
+            reason_code=reason_code,
+            planner_note=planner_note,
+            planner_username=planner_username,
             updated_policy=recomputed,
+            is_overridden=is_overridden,
         )
 
         return {
-            "success": True,
-            "data": {
-                "detailId": detail_id,
-                "locationId": location_id,
-                "skuId": sku_id,
-                "targetDate": detail["target_date"],
-                "aiBaselineP50": float(detail["ai_forecast_p50"]),
-                "previousConsensus": float(detail["consensus_forecast"]),
-                "newConsensusForecast": float(payload.overriddenForecast),
-                "overridePctChange": validation["override_pct_change"],
-                "guardrailWarning": validation["guardrail_warning"],
-                "recalculatedReplenishment": {
-                    "previousRop": int(policy["reorder_point"]),
-                    "newRop": int(recomputed["reorder_point"]),
-                    "previousSafetyStock": int(policy["safety_stock"]),
-                    "newSafetyStock": int(recomputed["safety_stock"]),
-                    "previousRecommendedOrderQty": int(policy["recommended_order_qty"]),
-                    "newRecommendedOrderQty": int(recomputed["recommended_order_qty"]),
-                    "newRecommendedCases": int(recomputed["recommended_cases"]),
-                    "stockAlertStatus": recomputed["stock_alert_status"],
-                },
+            "detailId": detail_id,
+            "locationId": location_id,
+            "skuId": sku_id,
+            "targetDate": detail["target_date"],
+            "aiBaselineP50": float(detail["ai_forecast_p50"]),
+            "previousConsensus": float(detail["consensus_forecast"]),
+            "newConsensusForecast": float(target_forecast),
+            "overridePctChange": pct_change,
+            "guardrailWarning": guardrail_warning,
+            "recalculatedReplenishment": {
+                "previousRop": int(policy["reorder_point"]),
+                "newRop": int(recomputed["reorder_point"]),
+                "previousSafetyStock": int(policy["safety_stock"]),
+                "newSafetyStock": int(recomputed["safety_stock"]),
+                "previousRecommendedOrderQty": int(policy["recommended_order_qty"]),
+                "newRecommendedOrderQty": int(recomputed["recommended_order_qty"]),
+                "newRecommendedCases": int(recomputed["recommended_cases"]),
+                "stockAlertStatus": recomputed["stock_alert_status"],
             },
         }
+
+    @application.patch("/api/v1/forecasts/details/{detail_id}/override")
+    def override_forecast_detail(detail_id: int, payload: ForecastOverrideRequest) -> Dict[str, Any]:
+        detail = store.get_forecast_detail_by_id(detail_id)
+        if not detail:
+            raise HTTPException(status_code=404, detail="Forecast detail record not found.")
+
+        try:
+            validation = forecast_pkg.validate_override_payload(
+                reason_code=payload.reasonCode,
+                new_forecast_value=payload.overriddenForecast,
+                ai_baseline_value=float(detail["ai_forecast_p50"]),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+        result = _apply_consensus_and_recompute(
+            detail=detail,
+            target_forecast=float(payload.overriddenForecast),
+            reason_code=payload.reasonCode,
+            planner_note=payload.plannerNote,
+            planner_username=payload.plannerUsername,
+            is_overridden=1,
+            pct_change=float(validation["override_pct_change"]),
+            guardrail_warning=validation["guardrail_warning"],
+        )
+        return {"success": True, "data": result}
+
+    @application.post("/api/v1/forecasts/details/{detail_id}/reset")
+    def reset_forecast_detail(
+        detail_id: int,
+        payload: Optional[ForecastResetRequest] = None,
+    ) -> Dict[str, Any]:
+        detail = store.get_forecast_detail_by_id(detail_id)
+        if not detail:
+            raise HTTPException(status_code=404, detail="Forecast detail record not found.")
+        baseline = float(detail["ai_forecast_p50"])
+        username = payload.plannerUsername if payload else "planner_minhkien"
+        result = _apply_consensus_and_recompute(
+            detail=detail,
+            target_forecast=baseline,
+            reason_code="RESET_TO_AI_BASELINE",
+            planner_note="Khôi phục về AI P50 baseline",
+            planner_username=username,
+            is_overridden=0,
+            pct_change=0.0,
+            guardrail_warning=None,
+        )
+        return {"success": True, "data": result}
 
     @application.get("/api/v1/inventory/replenishment-suggestions")
     def get_replenishment_suggestions(
@@ -448,6 +499,29 @@ def create_app(
         return {
             "success": True,
             "data": detail,
+        }
+
+    @application.patch("/api/v1/requisitions/{requisition_id}/items/{pr_item_id}")
+    def adjust_requisition_item_qty(
+        requisition_id: str,
+        pr_item_id: str,
+        payload: RequisitionItemQtyRequest,
+    ) -> Dict[str, Any]:
+        try:
+            updated = store.update_requisition_item_qty(
+                requisition_id=requisition_id,
+                pr_item_id=pr_item_id,
+                planner_final_qty=payload.plannerFinalQty,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        if not updated:
+            raise HTTPException(status_code=404, detail="Purchase requisition not found.")
+        return {
+            "success": True,
+            "data": updated,
         }
 
     @application.patch("/api/v1/requisitions/{requisition_id}/decision")

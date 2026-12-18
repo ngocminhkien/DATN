@@ -1,0 +1,40 @@
+name: CI Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          python -m pip install -r requirements.txt
+
+      - name: Run Hard Guardrails (Vibe Guard)
+        run: node scripts/vibe-guard.mjs --all
+
+      - name: TypeScript check & Next.js build
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Run Core Unit Tests
+        run: |
+          python -m pytest tests/test_data_pipeline.py tests/test_forecasting_pipeline.py tests/test_replenishment_and_api.py tests/test_experiment_evaluation.py -v -k "not processed_parquet and not production_ and not test_api_"

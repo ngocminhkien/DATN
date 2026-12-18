@@ -134,3 +134,54 @@ def test_production_experiment_evaluation_artifact_and_api():
     overview_body = overview_resp.json()
     assert isinstance(overview_body["data"]["benchmarkSummary"], dict)
     assert "tier3LightGbmGlobal" in overview_body["data"]["benchmarkSummary"]["tierMetrics"]
+
+    catalog_resp = client.get("/api/v1/catalog/abc-xyz?locationId=STORE-HCM-01")
+    assert catalog_resp.status_code == 200
+    first_sku_id = catalog_resp.json()["data"]["items"][0]["sku_id"]
+
+    series_resp = client.get(f"/api/v1/forecasts/series?locationId=STORE-HCM-01&skuId={first_sku_id}")
+    assert series_resp.status_code == 200
+    first_point = series_resp.json()["data"]["forecastHorizon"][0]
+    detail_id = int(first_point["detail_id"])
+    baseline_p50 = float(first_point["ai_forecast_p50"])
+
+    override_resp = client.patch(
+        f"/api/v1/forecasts/details/{detail_id}/override",
+        json={
+            "overriddenForecast": round(baseline_p50 + 10.0, 2),
+            "reasonCode": "LOCAL_MARKETING_EVENT",
+            "plannerNote": "Verification check",
+            "plannerUsername": "verifier",
+        },
+    )
+    assert override_resp.status_code == 200
+    assert override_resp.json()["data"]["newConsensusForecast"] == round(baseline_p50 + 10.0, 2)
+
+    reset_resp = client.post(
+        f"/api/v1/forecasts/details/{detail_id}/reset",
+        json={"plannerUsername": "verifier"},
+    )
+    assert reset_resp.status_code == 200
+    assert reset_resp.json()["data"]["newConsensusForecast"] == baseline_p50
+
+    prs_resp = client.get("/api/v1/requisitions?status=PENDING_APPROVAL")
+    assert prs_resp.status_code == 200
+    pending_prs = prs_resp.json()["data"]
+    if pending_prs:
+        pr_id = pending_prs[0]["requisition_id"]
+        pr_detail = client.get(f"/api/v1/requisitions/{pr_id}").json()["data"]
+        first_item = pr_detail["items"][0]
+        orig_qty = int(first_item["planner_final_qty"])
+        pack = int(first_item["case_pack_size"])
+        adj_resp = client.patch(
+            f"/api/v1/requisitions/{pr_id}/items/{first_item['pr_item_id']}",
+            json={"plannerFinalQty": orig_qty + pack},
+        )
+        assert adj_resp.status_code == 200
+        assert adj_resp.json()["data"]["items"][0]["planner_final_qty"] == orig_qty + pack
+        restore_resp = client.patch(
+            f"/api/v1/requisitions/{pr_id}/items/{first_item['pr_item_id']}",
+            json={"plannerFinalQty": orig_qty},
+        )
+        assert restore_resp.status_code == 200
+        assert restore_resp.json()["data"]["items"][0]["planner_final_qty"] == orig_qty

@@ -91,6 +91,28 @@ export function HitlOverrideEditor({
     }
   };
 
+  const handleResetToAi = async () => {
+    if (!selectedPoint) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const result = await fetchApi<OverrideApiResponse>(
+        `/api/v1/forecasts/details/${selectedPoint.detail_id}/reset`,
+        {
+          method: "POST",
+          body: JSON.stringify({ plannerUsername: "planner_linh" }),
+        }
+      );
+      setLastResult(result);
+      setForecastValue(String(result.newConsensusForecast));
+      onOverrideSuccess();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Khôi phục AI P50 thất bại.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div data-testid="hitl-consensus-editor" className="rounded-xl bg-white border border-slate-200 shadow-sm p-5 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -113,7 +135,7 @@ export function HitlOverrideEditor({
           <input
             ref={inputRef}
             type="number"
-            step="0.1"
+            step="0.01"
             min="0"
             value={forecastValue}
             onChange={(e) => setForecastValue(e.target.value)}
@@ -148,13 +170,23 @@ export function HitlOverrideEditor({
           />
         </div>
 
-        <button
-          type="submit"
-          disabled={submitting || !selectedPoint}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-        >
-          {submitting ? "Đang lưu..." : "Lưu Consensus & Tính lại ROP"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            disabled={submitting || !selectedPoint}
+            className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+          >
+            {submitting ? "Đang lưu..." : "Lưu Consensus"}
+          </button>
+          <button
+            type="button"
+            disabled={submitting || !selectedPoint || selectedPoint.is_overridden !== 1}
+            onClick={() => void handleResetToAi()}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+          >
+            Khôi phục AI
+          </button>
+        </div>
       </form>
 
       {exceedsGuardrail && (
