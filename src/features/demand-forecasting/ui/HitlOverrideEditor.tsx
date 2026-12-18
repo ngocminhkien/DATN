@@ -114,16 +114,16 @@ export function HitlOverrideEditor({
   };
 
   return (
-    <div data-testid="hitl-consensus-editor" className="rounded-xl bg-white border border-slate-200 shadow-sm p-5 space-y-5">
+    <div data-testid="hitl-consensus-editor" className="surface-card p-6 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900">Chỉnh sửa Consensus Human-in-the-Loop (Alt+E)</h2>
+          <h2 className="text-sm font-bold text-slate-900">Chỉnh sửa Consensus Human-in-the-Loop (Alt+E)</h2>
           <p className="text-xs text-slate-500">
             Can thiệp dự báo máy theo sự kiện điểm bán và tự động tính lại ROP / Safety Stock tức thời
           </p>
         </div>
         {selectedPoint && (
-          <span className="text-xs font-semibold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full">
+          <span className="text-xs font-semibold text-indigo-700 bg-indigo-50 ring-1 ring-indigo-600/15 px-3 py-1 rounded-full tabular-nums">
             Ngày đang chọn: {selectedPoint.target_date} (AI P50: {formatNumber(selectedPoint.ai_forecast_p50, 1)})
           </span>
         )}

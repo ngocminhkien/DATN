@@ -179,9 +179,9 @@ export function PurchaseRequisitionScreen() {
     <div data-testid="screen-purchase-requisition" className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Quản lý &amp; Duyệt Đơn Nhập hàng (Purchase Requisitions)</h1>
-          <p className="text-sm text-slate-500">
-            Kiểm tra chi tiết dòng SKU, phê duyệt hoặc xuất CSV gửi nhà cung cấp
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Quản lý &amp; Duyệt Đơn Nhập hàng (Purchase Requisitions)</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Kiểm tra chi tiết dòng SKU, điều chỉnh số lượng theo Case Pack, phê duyệt hoặc in/xuất PDF
           </p>
         </div>
 
@@ -189,7 +189,7 @@ export function PurchaseRequisitionScreen() {
           aria-label="Lọc trạng thái đơn"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-700 shadow-sm"
         >
           <option value="">Tất cả trạng thái</option>
           <option value="PENDING_APPROVAL">Chờ duyệt</option>
@@ -204,7 +204,7 @@ export function PurchaseRequisitionScreen() {
         </div>
       )}
 
-      <div data-testid="requisition-action-bar" className="rounded-xl bg-white border border-slate-200 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div data-testid="requisition-action-bar" className="surface-card p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div className="text-sm text-slate-700">
           {selectedDetail ? (
             <span>
@@ -263,8 +263,8 @@ export function PurchaseRequisitionScreen() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div data-testid="purchase-requisition-table" className="xl:col-span-5 rounded-xl bg-white border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-100 text-sm font-semibold text-slate-900">
+        <div data-testid="purchase-requisition-table" className="xl:col-span-5 surface-card overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100 text-sm font-bold text-slate-900 bg-slate-50/50">
             Danh sách Đơn ({loading ? "Đang tải..." : requisitions.length})
           </div>
           <div className="overflow-x-auto">
@@ -305,15 +305,34 @@ export function PurchaseRequisitionScreen() {
           </div>
         </div>
 
-        <div className="xl:col-span-7 rounded-xl bg-white border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-900">
+        <div className="xl:col-span-7 surface-card overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <span className="text-sm font-bold text-slate-900">
               Chi tiết Dòng hàng {selectedDetail ? `(${selectedDetail.pr_code})` : ""}
             </span>
             {selectedDetail && <StatusBadge status={selectedDetail.status} />}
           </div>
           {selectedDetail ? (
-            <div className="overflow-x-auto">
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-5 py-3.5 bg-slate-50/60 border-b border-slate-100 text-xs tabular-nums">
+                <div>
+                  <span className="text-slate-500 block">Tổng sản phẩm</span>
+                  <span className="font-bold text-slate-900">{formatNumber(selectedDetail.total_units)} sp</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Tổng số thùng</span>
+                  <span className="font-bold text-slate-900">{formatNumber(selectedDetail.total_cases)} thùng</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Dự kiến giao</span>
+                  <span className="font-bold font-mono text-slate-800">{selectedDetail.expected_delivery_date}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Giá trị đơn hàng</span>
+                  <span className="font-extrabold text-indigo-700">{formatCompactVnd(selectedDetail.total_order_value_vnd)}</span>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500">
                   <tr>
@@ -371,7 +390,8 @@ export function PurchaseRequisitionScreen() {
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           ) : (
             <div className="p-8 text-center text-sm text-slate-500">Chọn một đơn để xem chi tiết.</div>
           )}

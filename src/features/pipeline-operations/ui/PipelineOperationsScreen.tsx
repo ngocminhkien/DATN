@@ -73,12 +73,21 @@ export function PipelineOperationsScreen() {
     }
   };
 
+  const latestRun = runs[0] ?? null;
+  const stages = [
+    { label: "1. Hàng đợi Job", minPct: 0 },
+    { label: "2. Feature Store", minPct: 20 },
+    { label: "3. Mô hình 3 Tầng", minPct: 50 },
+    { label: "4. Chính sách ROP/SS", minPct: 80 },
+    { label: "5. Atomic Promote", minPct: 100 },
+  ];
+
   return (
     <div data-testid="screen-pipeline-operations" className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Giám sát Vận hành Pipeline Bất đồng bộ</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Giám sát Vận hành Pipeline Bất đồng bộ</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
             Theo dõi tiến trình huấn luyện AI 3 tầng, tính toán ABC-XYZ và đồng bộ chính sách ROP/SS
           </p>
         </div>
@@ -87,16 +96,16 @@ export function PipelineOperationsScreen() {
           <button
             type="button"
             onClick={() => void loadRuns()}
-            className="inline-flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-white ring-1 ring-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 shadow-sm cursor-pointer"
           >
-            <RefreshCw className={`h-4 w-4 ${hasActiveRun ? "animate-spin text-indigo-600" : ""}`} />
+            <RefreshCw className={`h-4 w-4 text-indigo-600 ${hasActiveRun ? "animate-spin" : ""}`} />
             <span>Làm mới</span>
           </button>
           <button
             type="button"
             disabled={triggering || hasActiveRun}
             onClick={() => void handleTriggerRun()}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 shadow-sm disabled:opacity-50 cursor-pointer"
           >
             <Play className="h-4 w-4" />
             <span>{triggering ? "Đang gửi lệnh..." : "Kích hoạt Pipeline Toàn chuỗi"}</span>
@@ -111,33 +120,59 @@ export function PipelineOperationsScreen() {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
-          <div className="text-xs text-slate-500">Trạng thái Backend FastAPI</div>
-          <div className="mt-1 text-base font-bold text-emerald-700">
+        <div className="surface-card p-5">
+          <div className="text-xs font-medium text-slate-500">Trạng thái Backend FastAPI</div>
+          <div className="mt-1.5 text-base font-extrabold text-emerald-700">
             {health?.status === "HEALTHY" ? "Sẵn sàng (SQLite WAL)" : "Đang kiểm tra..."}
           </div>
-          <div className="mt-0.5 text-xs text-slate-500 font-mono truncate">
+          <div className="mt-1 text-xs text-slate-500 font-mono truncate">
             Champion: {health?.activeRunId ?? "seed-run-001"}
           </div>
         </div>
-        <div className="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
-          <div className="text-xs text-slate-500">Kho Dữ liệu Chuỗi thời gian</div>
-          <div className="mt-1 text-base font-bold text-slate-900">913.000 dòng</div>
-          <div className="mt-0.5 text-xs text-slate-500">50 SKUs Việt Nam × 10 Kho</div>
+        <div className="surface-card p-5">
+          <div className="text-xs font-medium text-slate-500">Kho Dữ liệu Chuỗi thời gian</div>
+          <div className="mt-1.5 text-base font-extrabold text-slate-900 tabular-nums">913.000 dòng</div>
+          <div className="mt-1 text-xs text-slate-500">50 SKUs Việt Nam × 10 Kho</div>
         </div>
-        <div className="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
-          <div className="text-xs text-slate-500">Kiểm định Walk-Forward</div>
-          <div className="mt-1 text-base font-bold text-indigo-700">4 Folds (28.000 điểm)</div>
-          <div className="mt-0.5 text-xs text-slate-500">LightGBM P10 – P50 – P90</div>
+        <div className="surface-card p-5">
+          <div className="text-xs font-medium text-slate-500">Kiểm định Walk-Forward</div>
+          <div className="mt-1.5 text-base font-extrabold text-indigo-700 tabular-nums">4 Folds (28.000 điểm)</div>
+          <div className="mt-1 text-xs text-slate-500">LightGBM P10 – P50 – P90</div>
         </div>
-        <div className="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
-          <div className="text-xs text-slate-500">Chất lượng &amp; Kiểm thử Tự động</div>
-          <div className="mt-1 text-base font-bold text-slate-900">47+ Pytest &amp; Vibe Guard</div>
-          <div className="mt-0.5 text-xs text-slate-500">Zero-Leakage &amp; Feature-Isolated</div>
+        <div className="surface-card p-5">
+          <div className="text-xs font-medium text-slate-500">Chất lượng &amp; Kiểm thử Tự động</div>
+          <div className="mt-1.5 text-base font-extrabold text-slate-900">47+ Pytest &amp; Vibe Guard</div>
+          <div className="mt-1 text-xs text-slate-500">Zero-Leakage &amp; Feature-Isolated</div>
         </div>
       </div>
 
-      <div data-testid="async-job-monitor" className="rounded-xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+      {latestRun && (
+        <div className="surface-card p-5 space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-slate-800">Luồng xử lý 5 bước Async Pipeline ({latestRun.run_id})</span>
+            <span className="font-mono text-indigo-700 font-semibold">{latestRun.progress_pct}%</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            {stages.map((stage) => {
+              const reached = latestRun.status === "COMPLETED" || latestRun.progress_pct >= stage.minPct;
+              return (
+                <div
+                  key={stage.label}
+                  className={`rounded-xl px-3 py-2.5 text-xs font-semibold border transition-colors ${
+                    reached
+                      ? "bg-emerald-50/80 border-emerald-200 text-emerald-800"
+                      : "bg-slate-50 border-slate-200 text-slate-400"
+                  }`}
+                >
+                  {stage.label}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div data-testid="async-job-monitor" className="surface-card overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
           <span className="text-sm font-semibold text-slate-900">
             Lịch sử Các phiên Chạy Dự báo ({loading ? "Đang tải..." : runs.length})

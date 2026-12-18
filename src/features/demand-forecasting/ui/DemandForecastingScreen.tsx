@@ -113,8 +113,8 @@ export function DemandForecastingScreen() {
     <div data-testid="screen-demand-forecasting" className="space-y-6">
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Dự báo Nhu cầu AI &amp; Human-in-the-Loop</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Dự báo Nhu cầu AI &amp; Human-in-the-Loop</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
             Phân tích chuỗi thời gian 14 ngày, đối sánh 3 tầng mô hình và hiệu chỉnh Consensus
           </p>
         </div>
@@ -124,7 +124,7 @@ export function DemandForecastingScreen() {
             aria-label="Chọn cửa hàng"
             value={locationId}
             onChange={(e) => setLocationId(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-700 shadow-sm"
           >
             {STORE_OPTIONS.map((store) => (
               <option key={store.id} value={store.id}>
@@ -137,7 +137,7 @@ export function DemandForecastingScreen() {
             aria-label="Chọn mã SKU"
             value={skuId}
             onChange={(e) => setSkuId(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 max-w-xs"
+            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-700 max-w-xs shadow-sm"
           >
             {skuOptions.map((item) => (
               <option key={item.sku_id} value={item.sku_id}>
@@ -149,7 +149,7 @@ export function DemandForecastingScreen() {
           <button
             type="button"
             onClick={() => void triggerForecastRun()}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-sm font-semibold text-white hover:from-indigo-700 hover:to-violet-700 shadow-sm cursor-pointer"
           >
             <Play className="h-4 w-4" />
             <span>Chạy AI Dự báo (Ctrl+Enter)</span>
